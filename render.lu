@@ -1,3 +1,6 @@
+const REV: str = "\x1b[7m"
+const OFF: str = "\x1b[27m"
+
 fn render_month(month: int, header: str, year: int) {
 
     var line = ""

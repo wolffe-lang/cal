@@ -7,7 +7,7 @@
 use std.env
 use std.time
 
-let WIDTH: int = 3 * 7
+const WIDTH: int = 3 * 7
 
 struct Month {
     days: int,
@@ -21,6 +21,7 @@ fn usage(ret: int) -> int {
 }
 
 fn main() -> !int {
+	let color = os_isatty(1) else false
     var year = time.now_iso8601()[0..4].to_int()?
     var months = List[Month]()
     (mut months).push(Month { days: map_day_month(1, year), name: "january" })
