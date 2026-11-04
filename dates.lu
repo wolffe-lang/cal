@@ -1,0 +1,65 @@
+fn is_leap(year: int) -> bool {
+	return ((year % 4 == 0) && (year % 100 != 0)) || (year % 400 == 0)
+}
+
+fn map_month_index(month: str) -> int {
+	match month {
+		"january" => 	1,
+		"february" => 	2,
+		"march" =>		3,
+		"april" =>		4,
+		"may" =>		5,
+		"june" => 		6,
+		"july" =>		7,
+		"august" =>		8,
+		"september" => 	9,
+		"october" =>	10,
+		"november" => 	11,
+		"december" => 	12,
+		_ => 0
+	}
+}
+
+fn map_day_month(month: int, year: int) -> int {
+	match month {
+		1 => 31,
+		2 => if is_leap(year) then 29 else 28,
+		3 => 31,
+		4 => 30,
+		5 => 31,
+		6 => 30,
+		7 => 31,
+		8 => 31,
+		9 => 30,
+		10 => 31,
+		11 => 30,
+		12 => 31,
+		_ => 0
+	}
+}
+
+fn zeller(d: int, m: int, Y: int) -> int {
+	var n = m
+	var YY = Y
+	if n < 3 {
+		n += 12
+		YY -= 1
+	}
+	let c = YY / 100
+	let y = YY - (100 * c)
+
+	return (((13 * (n + 1)) / 5) + (y / 4) + (c / 4) + d + y - (2 * c)) % 7
+}
+
+fn day_of_week(n: int) -> str {
+	match n {
+		0 => "saturday",
+		1 => "sunday",
+		2 => "monday",
+		3 => "tuesday",
+		4 => "wednesday",
+		5 => "thursday",
+		6 => "friday",
+		_ => "",
+	}
+}
