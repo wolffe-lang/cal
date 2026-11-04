@@ -1,0 +1,10 @@
+fn zeller(d: int, m: int, Y: int) -> int {
+	if m < 3 {
+		m += 12
+		Y -= 1
+	}
+	let c = Y / 100
+	let y = Y - (100 * c)
+
+	return (((13 * (m + 1)) / 5) + (y / 4) + (c / 4) + d + y - (2 * c)) % 7
+}
