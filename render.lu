@@ -40,6 +40,105 @@ fn render_month(month: int, header: str, year: int) {
 	}
 }
 
+fn render_months(months: List[Month], start: int, count: int,  header: str, year: int) {
+	var header_line = ""
+	var day_line = "Su Mo Tu We Th Fr Sa"
+	var line = ""
+	var i = 0
+	var j = 0
+
+	var things = Map[str, int]()
+	var remaining_lines = List[str]()
+
+	for month in months[start-1..start-1+count] {
+		i = 0
+		header_line += "{"{month.name},{year}":^21}"
+		header_line += "   "
+
+		var date = zeller(1, start+j, year)
+		if date == 0 {
+			for k in 0..6 {
+				line += "   "
+			}
+			line += " {i+1} "
+			i += 1
+		} else {
+			for k in 0..date-1 {
+				line += "   "
+			}
+			for k in date-1..7 {
+				line += " {i+1} "
+				i += 1
+			}
+		}
+
+		line += "   "
+		things[month.name] = i + 1
+
+		i += 1
+		j += 1
+	}
+
+	var k = 0
+	var q: int = 0
+
+	i = 0
+	j = 0
+	var temp = ""
+
+	while k <= 4 {
+		temp = ""
+	for month in months[start-1..start-1+count] {
+		i = things[month.name] else 0
+		for q in 0..7 {
+			if i + q > month.days { 
+				for p in q..7 {
+					temp += "   "
+				}
+				break
+			}
+			temp += if i + q < 10 then " { i + q } " else "{i + q} "
+			things[month.name] = i + q + 1
+		}
+
+		temp += "   "
+	}
+	
+	(mut remaining_lines).push(temp)
+	k += 1
+	}
+	print(header_line)
+	for k in 0..count-1 {
+		day_line += "    "
+		day_line += "Su Mo Tu We Th Fr Sa"
+	}
+	print(day_line)
+	print(line)
+	for line in remaining_lines {
+		print(line)
+	}
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
