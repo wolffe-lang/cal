@@ -10,69 +10,67 @@ use std.time
 let WIDTH: int = 3 * 7
 
 struct Month {
-	days: int,
-	name: str,
+    days: int,
+    name: str,
 }
 
 fn usage(ret: int) -> int {
-	if ret == 2 { print("invalid month") }
-	print("cal: cal [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
-	ret
+    if ret == 2 { print("invalid month") }
+    print("cal: cal [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
+    ret
 }
 
 fn main() -> !int {
-	var year = time.now_iso8601()[0..4].to_int()?
-	var months = List[Month]()
-	(mut months).push(Month { days: map_day_month(1, year), name: "january" })
-	(mut months).push(Month { days: map_day_month(2, year), name: "february" })
-	(mut months).push(Month { days: map_day_month(3, year), name: "march" })
-	(mut months).push(Month { days: map_day_month(4, year), name: "april" })
-	(mut months).push(Month { days: map_day_month(5, year), name: "may" })
-	(mut months).push(Month { days: map_day_month(6, year), name: "june" })
-	(mut months).push(Month { days: map_day_month(7, year), name: "july" })	
-	(mut months).push(Month { days: map_day_month(8, year), name: "august" })
-	(mut months).push(Month { days: map_day_month(9, year), name: "september" })
-	(mut months).push(Month { days: map_day_month(10, year), name: "october" })
-	(mut months).push(Month { days: map_day_month(11, year), name: "november" })
-	(mut months).push(Month { days: map_day_month(12, year), name: "december" })
-	
-	var month = 1
-	var header = ""
-	var count = 1
-	
-	let args = env.args()
-	if args.len() == 0 {
-		return usage(0)
-	} else {
-		var i = 0
-		for arg in args {
-			if arg == "-m" || arg == "--month" {
-				month = args[i+1].to_int() else 0
-				if month == 0 {
-					header = args[i+1].lower()
-					month = map_month_index(header)
-				} else if month >= 1 && month <= 12 {
-					header = months[month - 1].name
-				}
-			} else if arg == "-y" || arg == "--year" {
-				year = args[i+1].to_int() else { return usage(1) }
-			} else if arg == "-n" || arg == "--number" {
-				count = args[i+1].to_int() else { return usage(1) }
-			}
-			
-			i += 1
-		}
+    var year = time.now_iso8601()[0..4].to_int()?
+    var months = List[Month]()
+    (mut months).push(Month { days: map_day_month(1, year), name: "january" })
+    (mut months).push(Month { days: map_day_month(2, year), name: "february" })
+    (mut months).push(Month { days: map_day_month(3, year), name: "march" })
+    (mut months).push(Month { days: map_day_month(4, year), name: "april" })
+    (mut months).push(Month { days: map_day_month(5, year), name: "may" })
+    (mut months).push(Month { days: map_day_month(6, year), name: "june" })
+    (mut months).push(Month { days: map_day_month(7, year), name: "july" })
+    (mut months).push(Month { days: map_day_month(8, year), name: "august" })
+    (mut months).push(Month { days: map_day_month(9, year), name: "september" })
+    (mut months).push(Month { days: map_day_month(10, year), name: "october" })
+    (mut months).push(Month { days: map_day_month(11, year), name: "november" })
+    (mut months).push(Month { days: map_day_month(12, year), name: "december" })
 
-	}
+    var month = 1
+    var header = ""
+    var count = 1
 
-	months[1] = Month { days: map_day_month(2, year), name: "february" }
+    let args = env.args()
+    if args.len() == 0 {
+        return usage(0)
+    } else {
+        var i = 0
+        for arg in args {
+            if arg == "-m" || arg == "--month" {
+                month = args[i + 1].to_int() else 0
+                if month == 0 {
+                    header = args[i + 1].lower()
+                    month = map_month_index(header)
+                } else if month >= 1 && month <= 12 {
+                    header = months[month - 1].name
+                }
+            } else if arg == "-y" || arg == "--year" {
+                year = args[i + 1].to_int() else { return usage(1) }
+            } else if arg == "-n" || arg == "--number" {
+                count = args[i + 1].to_int() else { return usage(1) }
+            }
 
-	if count == 1 {
-		render_month(months[month-1].days, header, year)		
-	} else {
-		render_months(months, map_month_index(header), count, header, year)
-	}
+            i += 1
+        }
+    }
 
-	
-	0
+    months[1] = Month { days: map_day_month(2, year), name: "february" }
+
+    if count == 1 {
+        render_month(months[month - 1].days, header, year)
+    } else {
+        render_months(months, map_month_index(header), count, header, year)
+    }
+
+    0
 }
