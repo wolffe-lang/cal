@@ -16,7 +16,7 @@ struct Month {
 
 fn usage(ret: int) -> int {
     if ret == 2 { print("invalid input") }
-    print("cal: cal [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
+    print("cal: cal[-d|--date <1-31>] [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
     ret
 }
 
@@ -65,6 +65,10 @@ fn main() -> !int {
             } else if arg == "-n" || arg == "--number" {
                 count = args[i + 1].to_int() else { return usage(2) }
                 header = months[month - 1].name
+            } else if arg == "-d" || arg == "--date" {
+            	day = args[i + 1].to_int() else { return usage(2) }
+            	if months[month - 1].days < day { return usage(2) }
+            	header = months[month - 1].name
             }
 
             i += 1

@@ -60,10 +60,8 @@ fn render_months(months: List[Month], start: int, count: int, header: str, year:
     var things = Map[str, int]()
     var remaining_lines = List[str]()
 
-    var adjust = start - 1 + count >= 12
+    var adjust = start - 1 + count > 12
     var end = (start - 1 + count) % 12
-
-    print("{start-1} {end} {count} {header}")
 
     for month in months[start - 1..(if adjust then 12 else end)] {
         i = 0
@@ -94,6 +92,38 @@ fn render_months(months: List[Month], start: int, count: int, header: str, year:
         j += 1
     }
 
+    if adjust {
+    	for month in months[0..end] {
+    		i = 0
+    		j = 0
+    		header_line += "{"{month.name},{year+1}":^21}"
+    		header_line += "   "
+
+    		var date = zeller(1, j, year)
+    		if date == 0 {
+    			for k in 0..6 {
+    				line += "   "
+    			}
+    			line += if day == 1 && color then "{REV} {i+1} {OFF}" else " {i+1} "
+    			i += 1
+    		} else {
+    			for k in 0..date - 1 {
+    				line += "   "
+    			}
+    			for k in date - 1..7 {
+    				line += if day == i + 1 && color then "{REV} {i+1} {OFF}" else " {i+1} "
+    				i += 1
+    			}
+    		}
+
+    		line += "   "
+    		things[month.name] = i + 1
+
+    		i += 1
+    		j += 1
+    	}
+    }
+    
     var k = 0
     var q: int = 0
 
@@ -122,6 +152,29 @@ fn render_months(months: List[Month], start: int, count: int, header: str, year:
             }
 
             temp += "   "
+        }
+        
+        if adjust {
+        	for month in months[0..end] {
+        		i = things[month.name] else 0
+        		for q in 0..7 {
+        			if i + q > month.days {
+        				for p in q..7 {
+        					temp += "   "
+        				}
+        				break
+        			}
+        			if day == i + q && color {
+        				temp += if day < 10 then "{REV} { day } {OFF}" else "{REV}{ day } {OFF}"
+        			} else {
+        				temp += if i + q < 10 then " { i + q } " else "{ i + q} "
+        			}
+
+        			things[month.name] = i + q + 1
+        		}
+
+        		temp += "   "
+        	}
         }
 
         (mut remaining_lines).push(temp)
