@@ -15,7 +15,7 @@ struct Month {
 }
 
 fn usage(ret: int) -> int {
-    if ret == 2 { print("invalid month") }
+    if ret == 2 { print("invalid input") }
     print("cal: cal [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
     ret
 }
@@ -23,6 +23,10 @@ fn usage(ret: int) -> int {
 fn main() -> !int {
 	let color = os_isatty(1) else false
     var year = time.now_iso8601()[0..4].to_int()?
+
+    var month = time.now_iso8601()[5..7].to_int()?
+    var day = time.now_iso8601()[8..10].to_int()?
+    
     var months = List[Month]()
     (mut months).push(Month { days: map_day_month(1, year), name: "january" })
     (mut months).push(Month { days: map_day_month(2, year), name: "february" })
@@ -37,13 +41,13 @@ fn main() -> !int {
     (mut months).push(Month { days: map_day_month(11, year), name: "november" })
     (mut months).push(Month { days: map_day_month(12, year), name: "december" })
 
-    var month = 1
     var header = ""
     var count = 1
 
     let args = env.args()
     if args.len() == 0 {
-        return usage(0)
+        count = 1
+        header = months[month - 1].name
     } else {
         var i = 0
         for arg in args {
@@ -56,9 +60,9 @@ fn main() -> !int {
                     header = months[month - 1].name
                 }
             } else if arg == "-y" || arg == "--year" {
-                year = args[i + 1].to_int() else { return usage(1) }
+                year = args[i + 1].to_int() else { return usage(2) }
             } else if arg == "-n" || arg == "--number" {
-                count = args[i + 1].to_int() else { return usage(1) }
+                count = args[i + 1].to_int() else { return usage(2) }
             }
 
             i += 1
@@ -68,7 +72,7 @@ fn main() -> !int {
     months[1] = Month { days: map_day_month(2, year), name: "february" }
 
     if count == 1 {
-        render_month(months[month - 1].days, header, year)
+        render_month(months[month - 1].days, header, year, day, color)
     } else {
         render_months(months, map_month_index(header), count, header, year)
     }

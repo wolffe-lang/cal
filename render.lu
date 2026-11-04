@@ -1,7 +1,7 @@
 const REV: str = "\x1b[7m"
 const OFF: str = "\x1b[27m"
 
-fn render_month(month: int, header: str, year: int) {
+fn render_month(month: int, header: str, year: int, day: int, color: bool) {
 
     var line = ""
     var i = 1
@@ -15,14 +15,14 @@ fn render_month(month: int, header: str, year: int) {
         for k in 0..6 {
             line += "   "
         }
-        line += " {i} "
+        line += if i == day && color then "{REV} {i} {OFF}" else " {i} "
         i += 1
     } else {
         for k in 0..date - 1 {
             line += "   "
         }
         for k in date - 1..7 {
-            line += " {i} "
+            line += if i == day && color then "{REV} {i} {OFF}" else " {i} "
             i += 1
         }
     }
@@ -34,7 +34,14 @@ fn render_month(month: int, header: str, year: int) {
     while i <= month {
         for j in 0..7 {
             if i + j > month { break }
-            line += if i + j < 10 then " { i + j } " else "{ i + j } "
+            if i + j != day {
+	            line += if i + j < 10 then " { i + j } " else "{ i + j } "	
+            } else if color {
+            	line += if day < 10 then "{REV} {i + j} {OFF}" else "{REV}{i + j} {OFF}"
+            } else {
+            	line += if day < 10 then " {i + j} " else "{i + j} "
+            }
+            
         }
 
         print(line)
