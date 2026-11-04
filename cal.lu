@@ -1,0 +1,75 @@
+//! cal
+//! 	a basic calendar utility, written in wolf
+//! usage:
+//! 	cal [-m <month name|1-12>]
+//!
+
+use std.env
+use std.time
+
+let WIDTH: int = 24
+let whitespace: str = "                        "
+
+
+fn usage(ret: int) -> int {
+	if ret == 2 { print("invalid month") }
+	print("cal: cal [-m <month name|1-12>]")
+	ret
+}
+
+fn is_leap(year: int) -> bool {
+	return ((year % 4 == 0) && (year % 100 != 0)) || (year % 400 == 0)
+}
+
+fn map_day_month(month: int, year: int) -> int {
+	match month {
+		1 => 31,
+		2 => if is_leap(year) then 29 else 28,
+		3 => 31,
+		4 => 30,
+		5 => 31,
+		6 => 30,
+		7 => 31,
+		8 => 31,
+		9 => 30,
+		10 => 31,
+		11 => 30,
+		12 => 31,
+		_ => 0
+	}
+}
+
+fn main() -> !int {
+	let year = time.now_iso8601()[0..4].to_int()?
+	var days = Map[str,int]()
+	days["january"] = 	map_day_month(1, year)
+	days["february"] = 	map_day_month(2, year)
+	days["march"] = 	map_day_month(3, year)
+	days["april"] = 	map_day_month(4, year)
+	days["may"] = 		map_day_month(5, year)
+	days["june"] = 		map_day_month(6, year)
+	days["july"] = 		map_day_month(7, year)
+	days["august"] = 	map_day_month(8, year)
+	days["september"] =	map_day_month(9, year)
+	days["october"] = 	map_day_month(10, year)
+	days["november"] = 	map_day_month(11, year)
+	days["december"] = 	map_day_month(12, year)
+
+	var month = 1
+	let args = env.args()
+	if args.len() == 0 {
+		return usage(0)
+	} else {
+		if args[0] == "-m" || args[0] == "--month" {
+			month = args[1].to_int() else days[args[1].lower()] else 0
+			if month == 0 { 
+				return usage(2)
+			} else if month >= 1 && month <= 12 {
+				month = map_day_month(month, year)
+			}
+		}
+	}
+
+	
+	0
+}
