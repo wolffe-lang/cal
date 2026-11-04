@@ -80,7 +80,7 @@ fn main() -> !int {
     if count == 1 {
         render_month(months[month - 1].days, header, year, day, color)
     } else {
-        render_months(months, map_month_index(header), count, header, year, day, color)
+	    render_months(months, header, map_month_index(header), count, year, day, color)
     }
 
     0
