@@ -16,51 +16,10 @@ struct Month {
 
 fn usage(ret: int) -> int {
 	if ret == 2 { print("invalid month") }
-	print("cal: cal [-m <month name|1-12>]")
+	print("cal: cal [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
 	ret
 }
 
-fn render_month(month: int, header: str, year: int) {
-	var line = ""
-	var i = 1
-
-	var m = map_month_index(header)
-
-	var date = zeller(1, m, year)
-
-	print("{"{header},{year}":^21}")
-
-	if date == 0 {
-		for k in 0..6 {
-			line += "   "
-		}
-		line += " {i} "
-		i += 1
-	} else {
-		for k in 0..date-1 {
-			line += "   "
-		}
-		for k in date-1..7 {
-			line += " {i} "
-			i += 1
-		}
-	}
-
-	print("Su Mo Tu We Th Fr Sa")
-	print(line)
-	
-	line = ""	
-	while i <= month {
-		for j in 0..7 {
-			if i + j > month { break }
-			line += if i + j < 10 then " { i + j } " else "{ i + j } "
-		}
-		
-		print(line)
-		line = ""
-		i += 7
-	}
-}
 
 fn render_months(months: List[Month], start: int, count: int,  header: str, year: int) {
 	var header_line = ""
@@ -170,6 +129,7 @@ fn main() -> !int {
 				month = args[i+1].to_int() else 0
 				if month == 0 {
 					header = args[i+1].lower()
+					month = map_month_index(header)
 				} else if month >= 1 && month <= 12 {
 					header = months[month - 1].name
 				}
@@ -185,8 +145,6 @@ fn main() -> !int {
 	}
 
 	months[1] = Month { days: map_day_month(2, year), name: "february" }
-
-	print("{months[month - 1].days}")
 
 	if count == 1 {
 		render_month(months[month-1].days, header, year)		
