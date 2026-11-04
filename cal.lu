@@ -7,8 +7,7 @@
 use std.env
 use std.time
 
-let WIDTH: int = 24
-let whitespace: str = "                        "
+let WIDTH: int = 3 * 7
 
 
 fn usage(ret: int) -> int {
@@ -19,6 +18,24 @@ fn usage(ret: int) -> int {
 
 fn is_leap(year: int) -> bool {
 	return ((year % 4 == 0) && (year % 100 != 0)) || (year % 400 == 0)
+}
+
+fn render_month(month: int, header: str) {
+	var line = ""
+	var i = 1
+
+	print("{header:^21}")
+		
+	while i <= month {
+		for j in 0..7 {
+			if i + j > month { break }
+			line += if i + j < 10 then " { i + j } " else "{ i + j } "
+		}
+		
+		print(line)
+		line = ""
+		i += 7
+	}
 }
 
 fn map_day_month(month: int, year: int) -> int {
@@ -56,6 +73,7 @@ fn main() -> !int {
 	days["december"] = 	map_day_month(12, year)
 
 	var month = 1
+	var header = ""
 	let args = env.args()
 	if args.len() == 0 {
 		return usage(0)
@@ -65,11 +83,15 @@ fn main() -> !int {
 			if month == 0 { 
 				return usage(2)
 			} else if month >= 1 && month <= 12 {
+				header = days.keys()[month - 1]
 				month = map_day_month(month, year)
+			} else {
+				header = args[1].lower()
 			}
 		}
 	}
 
+	render_month(month, header)
 	
 	0
 }
