@@ -204,7 +204,7 @@ fn render_months_old(months: List[Month], start: int, count: int, header: str, y
 fn render_months(months: List[Month], header: str, start: int, count: int, year: int, day: int, color: bool) {
 	var i = count, j = 0
 	var header_line = "", line = "", day_line = "Su Mo Tu We Th Fr Sa"
-	var adjust = start - 1 + count > 12
+	var adjust = false
 	var end = (start - 1 + count) % 12
 	var cut = count - end
 	var y = year
@@ -212,11 +212,15 @@ fn render_months(months: List[Month], header: str, start: int, count: int, year:
 	print("count: {count}")
 	
 	while i > 0 {
-		if i == cut { y += 1 }
+		if i < cut {
+			y += 1
+			adjust = true
+			j = 0
+		}
 		
-		header_line += "{"{months[start - 1 + j].name},{y}":^21}"
+		header_line += "{"{months[if adjust then j else start - 1 + j].name},{y}":^21}"
 		header_line += "   "
-		var (l, ii) = draw_zeller_line(start + j, y, day, months[start - 1 + j].name, color)
+		var (l, ii) = draw_zeller_line(start + j, y, day, months[if adjust then j else start - 1 + j].name, color)
 		line += l
 		line += "   "
 		
