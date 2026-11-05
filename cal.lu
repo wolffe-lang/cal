@@ -78,7 +78,7 @@ fn main() -> !int {
     months[1] = Month { days: map_day_month(2, year), name: "february" }
 
     if count == 1 {
-        render_month(months[month - 1].days, header, year, day, color)
+        render_month(months[month - 1].days, header, year, day, color, months)
     } else {
 	    render_months(months, header, map_month_index(header), count, year, day, color)
     }

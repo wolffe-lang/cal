@@ -1,13 +1,13 @@
 const REV: str = "\x1b[7m"
 const OFF: str = "\x1b[27m"
 
-fn render_month(month: int, header: str, year: int, day: int, color: bool) {
+fn render_month(month: int, header: str, year: int, day: int, color: bool, months: List[Month]) {
     var line = ""
     var i = 1
 
     print("{"{header},{year}":^21}")
 
-    var (l, ii) = draw_zeller_line(1, year, day, header, color)
+    var (l, ii) = draw_zeller_line(1, year, day, header, color, day_raw(header, day, months), months)
 
     print("Su Mo Tu We Th Fr Sa")
     print(l)
@@ -33,7 +33,7 @@ fn render_month(month: int, header: str, year: int, day: int, color: bool) {
     }
 }
 
-fn draw_zeller_line(m: int, year: int, day: int, name: str, color: bool) -> (str, int) {
+fn draw_zeller_line(m: int, year: int, day: int, name: str, color: bool, raw: int, months: List[Month]) -> (str, int) {
 	var line = ""
 	var i = 1
 	var month = map_month_index(name)
@@ -43,14 +43,14 @@ fn draw_zeller_line(m: int, year: int, day: int, name: str, color: bool) -> (str
 		for k in 0..6 {
 			line += "   "
 		}
-		line += if i == day && color then "{REV} {i} {OFF}" else " {i} "
+		line += if raw == day_raw(name, i, months) && color then "{REV} {i} {OFF}" else " {i} "
 		i += 1
 	} else {
 		for k in 0..date - 1 {
 			line += "   "
 		}
 		for k in date - 1..7 {
-			line += if i == day && color then "{REV} {i} {OFF}" else " {i} "
+			line += if raw == day_raw(name, i, months) && color then "{REV} {i} {OFF}" else " {i} "
 			i += 1
 		}
 	}
@@ -77,7 +77,7 @@ fn render_months(months: List[Month], header: str, start: int, count: int, year:
 
 		header_line += "{"{months[if adjust then j else start - 1 + j].name},{y}":^21}"
 		header_line += "   "
-		var (l, ii) = draw_zeller_line(1, y, day, months[if adjust then j else start - 1 + j].name, color)
+		var (l, ii) = draw_zeller_line(1, y, day, months[if adjust then j else start - 1 + j].name, color, day_raw(header, day, months), months)
 		line += l
 		line += "   "
 
@@ -98,7 +98,7 @@ fn render_months(months: List[Month], header: str, start: int, count: int, year:
 					}
 					break
 				}
-				if day == i + q && color {
+				if day_raw(header, day, months) == day_raw(month, i + q, months) && color {
 					temp += if day < 10 then "{REV} { day } {OFF}" else "{REV}{ day } {OFF}"
 				} else {
 					temp += if i + q < 10 then " { i + q } " else "{i + q} "
