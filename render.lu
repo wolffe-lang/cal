@@ -63,25 +63,24 @@ fn render_months(months: List[Month], header: str, start: int, count: int, year:
 	var header_line = "", line = "", remainder_line = "", day_line = "Su Mo Tu We Th Fr Sa", temp = ""
 	var remainder_lines = List[str]()
 	var adjust = false
-	var end = (start - 1 + count) % 12
+	var end = (start + count) - 12
 	var cut = count - end
 	var y = year
 	var leftovers = Map[str, int]()
-	
+
 	while i > 0 {
-		if i <= cut && adjust == false {
+		if start - 1 + j >= 12 && adjust == false {
 			y += 1
 			adjust = true
-			j = 0
 		}
 
-		header_line += "{"{months[if adjust then j else start - 1 + j].name},{y}":^21}"
+		header_line += "{"{months[(start - 1 + j) % 12].name},{y}":^21}"
 		header_line += "   "
-		var (l, ii) = draw_zeller_line(1, y, day, months[if adjust then j else start - 1 + j].name, color, day_raw(header, day, months), months)
+		var (l, ii) = draw_zeller_line(1, y, day, months[(start - 1 + j) % 12].name, color, day_raw(header, day, months), months)
 		line += l
 		line += "   "
 
-		leftovers[months[if adjust then j else start - 1 + j].name] = ii
+		leftovers[months[(start - 1 + j) % 12].name] = ii
 				
 		i -= 1
 		j += 1
