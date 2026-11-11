@@ -22,10 +22,16 @@ fn usage(ret: int) -> int {
 
 fn main() -> !int {
     let color = os_isatty(1) else false
-    var year = time.now_iso8601()[0..4].to_int()?
 
-    var month = time.now_iso8601()[5..7].to_int()?
-    var day = time.now_iso8601()[8..10].to_int()?
+    let seconds = time.unix_ms() / 1000
+    let now = time.local(seconds) else |_| {
+    	eprint("cal: can't read the local time zone, so today is UTC's")
+    	time.local_in("UTC0", seconds)?
+    }
+
+    var year = now.year
+    var month = now.month
+    var day = now.day
 
     var months = List[Month]()
     (mut months).push(Month { days: map_day_month(1, year), name: "january" })
@@ -47,7 +53,7 @@ fn main() -> !int {
     let args = env.args()
     if args.len() == 0 {
         count = 1
-        header = months[month - 1].name
+        header = month_name(month)
     } else {
         var i = 0
         for arg in args {
@@ -57,18 +63,18 @@ fn main() -> !int {
                     header = args[i + 1].lower()
                     month = map_month_index(header)
                 } else if month >= 1 && month <= 12 {
-                    header = months[month - 1].name
+                   header = month_name(month)
                 }
             } else if arg == "-y" || arg == "--year" {
                 year = args[i + 1].to_int() else { return usage(2) }
-                header = months[month - 1].name
+                header = month_name(month)            
             } else if arg == "-n" || arg == "--number" {
                 count = args[i + 1].to_int() else { return usage(2) }
-                header = months[month - 1].name
+                header = month_name(month)
             } else if arg == "-d" || arg == "--date" {
                 day = args[i + 1].to_int() else { return usage(2) }
-                if months[month - 1].days < day { return usage(2) }
-                header = months[month - 1].name
+                if map_day_month(month, year) < day { return usage(2) }
+                header = month_name(month)
             }
 
             i += 1
