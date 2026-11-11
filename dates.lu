@@ -56,6 +56,15 @@ fn map_day_month(month: int, year: int) -> int {
     }
 }
 
+/// `a` modulo `b`, never negative when `b` is positive: -3 mod 7 is 4.
+/// wolf's `%` keeps the sign of `a` (-3 % 7 is -3), which is right for
+/// arithmetic and wrong for a place on a cycle such as the week.
+fn floor_mod(a: int, b: int) -> int {
+	let r = a % b
+
+	if r < 0 then r + b else r
+}
+
 fn zeller(d: int, m: int, Y: int) -> int {
     var n = m
     var YY = Y
@@ -66,18 +75,46 @@ fn zeller(d: int, m: int, Y: int) -> int {
     let c = YY / 100
     let y = YY - 100 * c
 
-    return (13 * (n + 1) / 5 + y / 4 + c / 4 + d + y - 2 * c) % 7
+    return floor_mod(13 * (n + 1) / 5 + y / 4 + c / 4 + d + y - 2 * c, 7)
 }
 
-fn day_of_week(n: int) -> str {
-    match n {
-        0 => "saturday",
-        1 => "sunday",
-        2 => "monday",
-        3 => "tuesday",
-        4 => "wednesday",
-        5 => "thursday",
-        6 => "friday",
-        _ => "",
-    }
+/// The day of the week of a date: 0 for Sunday, 1 for Monday, up to 6 for
+/// Saturday. Zeller's congruence answers 0 for Saturday; one step back
+/// around the week makes Sunday 0.
+fn weekday(year: int, month: int, day: int) -> int {
+	floor_mod(zeller(day, month, year) - 1, 7)
+}
+
+/// The month as 42 cells, six weeks of seven days, each holding a day of the
+/// month or 0 for a blank. The first column is the weekday `first` (0 for
+/// Sunday, 1 for Monday).
+fn month_cells(year: int, month: int, first: int) -> List[int] {
+	var cells = List[int]()
+
+	let lead = floor_mod(weekday(year, month, 1) - first, 7)
+	for k in 0..lead {
+		(mut cells).push(0)
+	}
+
+	for d in 1..=map_day_month(month, year) {
+		(mut cells).push(d)
+	}
+
+	while cells.len < 42 {
+		(mut cells).push(0)
+	}
+
+	cells
+}
+
+/// The two-letter names of the weekdays, starting with the weekday `first`.
+fn weekday_names(first: int) -> str {
+	let names = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+	var line = names[floor_mod(first, 7)]
+
+	for k in 1..7 {
+		line += " {names[floor_mod(first + k, 7)]}"
+	}
+
+	line
 }

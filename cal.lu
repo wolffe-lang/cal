@@ -15,6 +15,14 @@ fn usage(ret: int) -> int {
     ret
 }
 
+/// The weekday a week starts on: Monday (1) when the environment variable
+/// CAL_WEEK_START says monday, Sunday (0) otherwise.
+fn week_start() -> int {
+	let value = env.get("CAL_WEEK_START") else ""
+	if value.lower() == "monday" then 1 else 0
+}
+
+
 fn main() -> !int {
     let color = os_isatty(1) else false
 
@@ -28,6 +36,7 @@ fn main() -> !int {
     var month = now.month
     var day = now.day
 
+    var day_given = false
     var header = ""
     var count = 1
 
@@ -54,6 +63,7 @@ fn main() -> !int {
                 header = month_name(month)
             } else if arg == "-d" || arg == "--date" {
                 day = args[i + 1].to_int() else { return usage(2) }
+                day_given = true
                 if map_day_month(month, year) < day { return usage(2) }
                 header = month_name(month)
             }
@@ -63,7 +73,10 @@ fn main() -> !int {
     }
 
     if count == 1 {
-    	render_month(map_day_month(month, year), header, year, day, color)
+    	let shown_today = year == now.year && month == now.month
+    	let mark = if day_given || shown_today then day else 0
+
+    	render_month(year, month, header, mark, week_start(), color)
     } else {
         render_months(header, map_month_index(header), count, year, day, color)
     }

@@ -2,35 +2,37 @@ const REV: str = "\x1b[7m"
 
 const OFF: str = "\x1b[27m"
 
-fn render_month(month: int, header: str, year: int, day: int, color: bool) {
-    var line = ""
-    var i = 1
+/// Print one month: its title, the weekday names, and a row for each week
+/// that has a day in it. `mark` is the day to reverse (0 for none) and
+/// `first` the weekday of the first column.
+fn render_month(year: int, month: int, header: str, mark: int, first: int, color: bool) {
+	print("{"{header},{year}":^21}")
+	print(weekday_names(first))
 
-    print("{"{header},{year}":^21}")
+	let cells = month_cells(year, month, first)
 
-    var (l, ii) = draw_zeller_line(1, year, header, color, day)
+	for row in 0..6 {
+		var line = ""
 
-    print("Su Mo Tu We Th Fr Sa")
-    print(l)
+		for col in 0..7 {
+			let d = cells[row * 7 + col]
+			if d == 0 {
+				if row > 0 {
+					break
+				}
 
-    line = ""
-    i = ii
-    while i <= month {
-        for j in 0..7 {
-            if i + j > month { break }
-            if i + j != day {
-                line += if i + j < 10 then " { i + j } " else "{ i + j } "
-            } else if color {
-                line += if day < 10 then "{REV} {i + j} {OFF}" else "{REV}{i + j} {OFF}"
-            } else {
-                line += if day < 10 then " {i + j} " else "{i + j} "
-            }
-        }
+				line += "   "
+			} else if d == mark && color {
+				line += "{REV}{d:>2}{OFF} "
+			} else {
+				line += "{d:>2} "
+			}
+		}
 
-        print(line)
-        line = ""
-        i += 7
-    }
+		if line != "" {
+			print(line)
+		}
+	}
 }
 
 fn draw_zeller_line(m: int, year: int, name: str, color: bool, mark: int) -> (str, int) {
