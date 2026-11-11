@@ -40,3 +40,55 @@ fn test_thirty_days_hath_september() {
 	assert(map_day_month(map_month_index("april"), 2026) == 30)
 	assert(map_day_month(map_month_index("june"), 2026) == 30)
 }
+
+fn test_floor_mod_never_negative() {
+	assert(floor_mod(-3, 7) == 4)
+	assert(floor_mod(-7, 7) == 0)
+	assert(floor_mod(10, 7) == 3)
+	assert(floor_mod(0, 7) == 0)
+}
+
+fn test_weekday_of_known_dates() {
+	assert(weekday(2026, 11, 10) == 2)
+	assert(weekday(2000, 1, 1) == 6)
+	assert(weekday(1970, 1, 1) == 4)
+	assert(weekday(1, 1, 1) == 1)
+	assert(weekday(2028, 2, 29) == 2)
+	assert(weekday(9900, 3, 1) == 4)
+	assert(weekday(9999, 12, 31) == 5)
+}
+
+fn test_cells_start_on_the_right_column() {
+	let sunday_first = month_cells(2026, 11, 0)
+
+	assert(sunday_first[0] == 1)
+
+	let monday_first = month_cells(2026, 11, 1)
+
+	assert(monday_first[6] == 1)
+	assert(monday_first[5] == 0)
+}
+
+fn test_cells_hold_every_day_once() {
+	let cells = month_cells(2026, 8, 0)
+
+	assert(cells.len == 42)
+	assert(cells[6] == 1)
+	assert(cells[36] == 31)
+	assert(cells[37] == 0)
+
+	var days = 0
+
+	for c in cells {
+		if c != 0 {
+			days += 1
+		}
+	}
+
+	assert(days == 31)
+}
+
+fn test_weekday_names_rotate() {
+	assert(weekday_names(0) == "Su Mo Tu We Th Fr Sa")
+	assert(weekday_names(1) == "Mo Tu We Th Fr Sa Su")
+}
