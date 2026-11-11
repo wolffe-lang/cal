@@ -1,3 +1,11 @@
+
+/// A day on the calendar.
+struct Date {
+	year: int,
+	month: int,
+	day: int,
+}
+
 fn is_leap(year: int) -> bool {
     return year % 4 == 0 && year % 100 != 0 || year % 400 == 0
 }
@@ -117,4 +125,44 @@ fn weekday_names(first: int) -> str {
 	}
 
 	line
+}
+
+/// Whether `s` is one or more of the digits 0 to 9 and nothing else.
+fn all_digits(s: str) -> bool {
+	if s.len == 0 {
+		return false
+	}
+
+	for b in s.bytes() {
+		if b as int < 48 || b as int > 57 {
+			return false
+		}
+	}
+
+	true
+}
+
+/// `YYYY-MM-DD` as a Date. The row says which way it failed: `shape` for
+/// text that isn't four digits, two and two; `no_such_day` for a date the
+/// calendar doesn't have (2026-02-30, or the year 0).
+fn parse_date(word: str) -> Date ! {shape, no_such_day} {
+	let parts = word.split("-")
+
+	if parts.len != 3 || parts[0].len != 4 || parts[1].len != 2 || parts[2].len != 2 {
+		return shape
+	}
+
+	if !all_digits(parts[0]) || !all_digits(parts[1]) || !all_digits(parts[2]) {
+		return shape
+	}
+
+	let y = parts[0].to_int() else 0
+	let m = parts[1].to_int() else 0
+	let d = parts[2].to_int() else 0
+
+	if y < 1 || m < 1 || m > 12 || d < 1 || d > map_day_month(m, y) {
+		return no_such_day
+	}
+
+	Date { year: y, month: m, day: d }
 }

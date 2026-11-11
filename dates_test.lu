@@ -92,3 +92,31 @@ fn test_weekday_names_rotate() {
 	assert(weekday_names(0) == "Su Mo Tu We Th Fr Sa")
 	assert(weekday_names(1) == "Mo Tu We Th Fr Sa Su")
 }
+
+fn test_dates_parse_or_say_why() {
+	let d = parse_date("2028-02-29") else Date { year: 0, month: 0, day: 0 }
+
+	assert(d.year == 2028 && d.month == 2 && d.day == 29)
+
+	var saw_shape = false
+	let a = parse_date("2026-2-3") else |e| match e {
+		shape => {
+			saw_shape = true
+			Date { year: 0, month: 0, day: 0}
+		},
+		no_such_day => Date { year: 0, month: 0, day: 0 }
+	}
+
+	assert(saw_shape)
+
+	var saw_no_day = false
+	let b = parse_date("2027-02-29") else |e| match e {
+		shape => Date { year: 0, month: 0, day: 0 },
+		no_such_day => {
+			saw_no_day = true
+			Date { year: 0, month: 0, day: 0 }
+		},
+	}
+
+	assert(saw_no_day)
+}
