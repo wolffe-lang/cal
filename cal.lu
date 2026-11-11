@@ -21,12 +21,12 @@ fn usage(ret: int) -> int {
 }
 
 fn main() -> !int {
-	let color = os_isatty(1) else false
+    let color = os_isatty(1) else false
     var year = time.now_iso8601()[0..4].to_int()?
 
     var month = time.now_iso8601()[5..7].to_int()?
     var day = time.now_iso8601()[8..10].to_int()?
-    
+
     var months = List[Month]()
     (mut months).push(Month { days: map_day_month(1, year), name: "january" })
     (mut months).push(Month { days: map_day_month(2, year), name: "february" })
@@ -66,9 +66,9 @@ fn main() -> !int {
                 count = args[i + 1].to_int() else { return usage(2) }
                 header = months[month - 1].name
             } else if arg == "-d" || arg == "--date" {
-            	day = args[i + 1].to_int() else { return usage(2) }
-            	if months[month - 1].days < day { return usage(2) }
-            	header = months[month - 1].name
+                day = args[i + 1].to_int() else { return usage(2) }
+                if months[month - 1].days < day { return usage(2) }
+                header = months[month - 1].name
             }
 
             i += 1
@@ -80,7 +80,7 @@ fn main() -> !int {
     if count == 1 {
         render_month(months[month - 1].days, header, year, day, color, months)
     } else {
-	    render_months(months, header, map_month_index(header), count, year, day, color)
+        render_months(months, header, map_month_index(header), count, year, day, color)
     }
 
     0

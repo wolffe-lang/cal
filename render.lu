@@ -1,4 +1,5 @@
 const REV: str = "\x1b[7m"
+
 const OFF: str = "\x1b[27m"
 
 fn render_month(month: int, header: str, year: int, day: int, color: bool, months: List[Month]) {
@@ -7,7 +8,15 @@ fn render_month(month: int, header: str, year: int, day: int, color: bool, month
 
     print("{"{header},{year}":^21}")
 
-    var (l, ii) = draw_zeller_line(1, year, day, header, color, day_raw(header, day, months), months)
+    var (l, ii) = draw_zeller_line(
+        1,
+        year,
+        day,
+        header,
+        color,
+        day_raw(header, day, months),
+        months,
+    )
 
     print("Su Mo Tu We Th Fr Sa")
     print(l)
@@ -18,13 +27,12 @@ fn render_month(month: int, header: str, year: int, day: int, color: bool, month
         for j in 0..7 {
             if i + j > month { break }
             if i + j != day {
-	            line += if i + j < 10 then " { i + j } " else "{ i + j } "	
+                line += if i + j < 10 then " { i + j } " else "{ i + j } "
             } else if color {
-            	line += if day < 10 then "{REV} {i + j} {OFF}" else "{REV}{i + j} {OFF}"
+                line += if day < 10 then "{REV} {i + j} {OFF}" else "{REV}{i + j} {OFF}"
             } else {
-            	line += if day < 10 then " {i + j} " else "{i + j} "
+                line += if day < 10 then " {i + j} " else "{i + j} "
             }
-            
         }
 
         print(line)
@@ -33,94 +41,121 @@ fn render_month(month: int, header: str, year: int, day: int, color: bool, month
     }
 }
 
-fn draw_zeller_line(m: int, year: int, day: int, name: str, color: bool, raw: int, months: List[Month]) -> (str, int) {
-	var line = ""
-	var i = 1
-	var month = map_month_index(name)
-	var date = zeller(m, month, year)
+fn draw_zeller_line(
+    m: int,
+    year: int,
+    day: int,
+    name: str,
+    color: bool,
+    raw: int,
+    months: List[Month],
+) -> (str, int) {
+    var line = ""
+    var i = 1
+    var month = map_month_index(name)
+    var date = zeller(m, month, year)
 
-	if date == 0 {
-		for k in 0..6 {
-			line += "   "
-		}
-		line += if raw == day_raw(name, i, months) && color then "{REV} {i} {OFF}" else " {i} "
-		i += 1
-	} else {
-		for k in 0..date - 1 {
-			line += "   "
-		}
-		for k in date - 1..7 {
-			line += if raw == day_raw(name, i, months) && color then "{REV} {i} {OFF}" else " {i} "
-			i += 1
-		}
-	}
+    if date == 0 {
+        for k in 0..6 {
+            line += "   "
+        }
+        line += if raw == day_raw(name, i, months) && color then "{REV} {i} {OFF}" else " {i} "
+        i += 1
+    } else {
+        for k in 0..date - 1 {
+            line += "   "
+        }
+        for k in date - 1..7 {
+            line += if raw == day_raw(name, i, months) && color then "{REV} {i} {OFF}" else " {i} "
+            i += 1
+        }
+    }
 
-	(line, i)
+    (line, i)
 }
 
-fn render_months(months: List[Month], header: str, start: int, count: int, year: int, day: int, color: bool) {
-	var i = count, j = 0, k = 0
-	var header_line = "", line = "", remainder_line = "", day_line = "Su Mo Tu We Th Fr Sa", temp = ""
-	var remainder_lines = List[str]()
-	var adjust = false
-	var end = (start + count) - 12
-	var cut = count - end
-	var y = year
-	var leftovers = Map[str, int]()
+fn render_months(
+    months: List[Month],
+    header: str,
+    start: int,
+    count: int,
+    year: int,
+    day: int,
+    color: bool,
+) {
+    var i = count, j = 0, k = 0
+    var header_line = "",
+        line = "",
+        remainder_line = "",
+        day_line = "Su Mo Tu We Th Fr Sa",
+        temp = ""
+    var remainder_lines = List[str]()
+    var adjust = false
+    var end = start + count - 12
+    var cut = count - end
+    var y = year
+    var leftovers = Map[str, int]()
 
-	while i > 0 {
-		if start - 1 + j >= 12 && adjust == false {
-			y += 1
-			adjust = true
-		}
+    while i > 0 {
+        if start - 1 + j >= 12 && adjust == false {
+            y += 1
+            adjust = true
+        }
 
-		header_line += "{"{months[(start - 1 + j) % 12].name},{y}":^21}"
-		header_line += "   "
-		var (l, ii) = draw_zeller_line(1, y, day, months[(start - 1 + j) % 12].name, color, day_raw(header, day, months), months)
-		line += l
-		line += "   "
+        header_line += "{"{months[(start - 1 + j) % 12].name},{y}":^21}"
+        header_line += "   "
+        var (l, ii) = draw_zeller_line(
+            1,
+            y,
+            day,
+            months[(start - 1 + j) % 12].name,
+            color,
+            day_raw(header, day, months),
+            months,
+        )
+        line += l
+        line += "   "
 
-		leftovers[months[(start - 1 + j) % 12].name] = ii
-				
-		i -= 1
-		j += 1
-	}
+        leftovers[months[(start - 1 + j) % 12].name] = ii
 
-	while k <= 4 {
-		temp = ""
-		for month in leftovers.keys() {
-			i = leftovers[month] else 0
-			for q in 0..7 {
-				if i + q > months[map_month_index(month) - 1].days {
-					for p in q..7 {
-						temp += "   "
-					}
-					break
-				}
-				if day_raw(header, day, months) == day_raw(month, i + q, months) && color {
-					temp += if day < 10 then "{REV} { day } {OFF}" else "{REV}{ day } {OFF}"
-				} else {
-					temp += if i + q < 10 then " { i + q } " else "{i + q} "
-				}
-					
-				leftovers[month] = i + q + 1
-			}
-					
-				temp += "   "
-		}
-		(mut remainder_lines).push(temp)
-		k += 1
-	}
+        i -= 1
+        j += 1
+    }
 
-	print(header_line)
-	for k in 0..count-1 {
-		day_line += "    "
-		day_line += "Su Mo Tu We Th Fr Sa"
-	}
-	print(day_line)
-	print(line)
-	for line in remainder_lines {
-		print(line)
-	}
-	
+    while k <= 4 {
+        temp = ""
+        for month in leftovers.keys() {
+            i = leftovers[month] else 0
+            for q in 0..7 {
+                if i + q > months[map_month_index(month) - 1].days {
+                    for p in q..7 {
+                        temp += "   "
+                    }
+                    break
+                }
+                if day_raw(header, day, months) == day_raw(month, i + q, months) && color {
+                    temp += if day < 10 then "{REV} { day } {OFF}" else "{REV}{ day } {OFF}"
+                } else {
+                    temp += if i + q < 10 then " { i + q } " else "{i + q} "
+                }
+
+                leftovers[month] = i + q + 1
+            }
+
+            temp += "   "
+        }
+        (mut remainder_lines).push(temp)
+        k += 1
+    }
+
+    print(header_line)
+    for k in 0..count - 1 {
+        day_line += "    "
+        day_line += "Su Mo Tu We Th Fr Sa"
+    }
+    print(day_line)
+    print(line)
+    for line in remainder_lines {
+        print(line)
+    }
 }

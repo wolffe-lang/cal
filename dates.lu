@@ -39,15 +39,15 @@ fn map_day_month(month: int, year: int) -> int {
 }
 
 fn day_raw(m: str, d: int, months: List[Month]) -> int {
-	var i = 0
-	for month in months {
-		for day in 0..month.days {
-			i += 1
-			if d == day && m == month.name { return i }
-		}
-	}
+    var i = 0
+    for month in months {
+        for day in 0..month.days {
+            i += 1
+            if d == day && m == month.name { return i }
+        }
+    }
 
-	i
+    i
 }
 
 fn zeller(d: int, m: int, Y: int) -> int {
