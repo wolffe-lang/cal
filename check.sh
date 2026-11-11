@@ -1,5 +1,5 @@
 #!/bin/sh
-# check.sh: build cal, then run every golden case and compare.
+# check.sh: build cal, then run every golden case and compare, then run the tests.
 # A case is golden/NAME.args (cal's arguments, on one line) beside
 # golden/NAME.out (what cal printed when the case was pinned).
 # Set WOLF to use a wolf other than the one on path.
@@ -19,5 +19,7 @@ for args in golden/*.args; do
 		failed=1
 	fi
 done
+
+"${WOLF:-wolf}" test . || failed=1
 
 exit $failed
