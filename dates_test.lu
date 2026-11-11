@@ -33,3 +33,10 @@ fn test_outside_one_to_twelve() {
 	assert(month_name(13) == "")
 	assert(map_month_index("smarch") == 0)
 }
+
+fn test_thirty_days_hath_september() {
+	assert(map_day_month(map_month_index("september"), 2026) == 30)
+	assert(map_day_month(map_month_index("november"), 2026) == 30)
+	assert(map_day_month(map_month_index("april"), 2026) == 30)
+	assert(map_day_month(map_month_index("june"), 2026) == 30)
+}
