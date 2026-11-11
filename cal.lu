@@ -9,11 +9,6 @@ use std.time
 
 const WIDTH: int = 3 * 7
 
-struct Month {
-    days: int,
-    name: str,
-}
-
 fn usage(ret: int) -> int {
     if ret == 2 { print("invalid input") }
     print("cal: cal[-d|--date <1-31>] [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
@@ -32,20 +27,6 @@ fn main() -> !int {
     var year = now.year
     var month = now.month
     var day = now.day
-
-    var months = List[Month]()
-    (mut months).push(Month { days: map_day_month(1, year), name: "january" })
-    (mut months).push(Month { days: map_day_month(2, year), name: "february" })
-    (mut months).push(Month { days: map_day_month(3, year), name: "march" })
-    (mut months).push(Month { days: map_day_month(4, year), name: "april" })
-    (mut months).push(Month { days: map_day_month(5, year), name: "may" })
-    (mut months).push(Month { days: map_day_month(6, year), name: "june" })
-    (mut months).push(Month { days: map_day_month(7, year), name: "july" })
-    (mut months).push(Month { days: map_day_month(8, year), name: "august" })
-    (mut months).push(Month { days: map_day_month(9, year), name: "september" })
-    (mut months).push(Month { days: map_day_month(10, year), name: "october" })
-    (mut months).push(Month { days: map_day_month(11, year), name: "november" })
-    (mut months).push(Month { days: map_day_month(12, year), name: "december" })
 
     var header = ""
     var count = 1
@@ -81,12 +62,10 @@ fn main() -> !int {
         }
     }
 
-    months[1] = Month { days: map_day_month(2, year), name: "february" }
-
     if count == 1 {
-        render_month(months[month - 1].days, header, year, day, color, months)
+    	render_month(map_day_month(month, year), header, year, day, color)
     } else {
-        render_months(months, header, map_month_index(header), count, year, day, color)
+        render_months(header, map_month_index(header), count, year, day, color)
     }
 
     0
