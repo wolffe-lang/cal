@@ -1,19 +1,13 @@
 //! cal
 //! 	a basic calendar utility, written in wolf
 //! usage:
-//! 	cal [-m <month name|1-12>]
+//! 	cal --help
 //!
 
 use std.env
 use std.time
 
 const WIDTH: int = 3 * 7
-
-fn usage(ret: int) -> int {
-    if ret == 2 { print("invalid input") }
-    print("cal: cal[-d|--date <1-31>] [-m <month name|1-12>] [-y|--year <XXXX>] [-n|--number X]")
-    ret
-}
 
 /// The weekday a week starts on: Monday (1) when the environment variable
 /// CAL_WEEK_START says monday, Sunday (0) otherwise.
@@ -23,62 +17,42 @@ fn week_start() -> int {
 }
 
 
-fn main() -> !int {
-    let color = os_isatty(1) else false
-
+fn main() -> int {
     let seconds = time.unix_ms() / 1000
     let now = time.local(seconds) else |_| {
     	eprint("cal: can't read the local time zone, so today is UTC's")
-    	time.local_in("UTC0", seconds)?
+    	time.local_in("UTC0", seconds) else |_| {
+    		return 1
+    	}
     }
 
-    var year = now.year
-    var month = now.month
-    var day = now.day
-
-    var day_given = false
-    var header = ""
-    var count = 1
-
-    let args = env.args()
-    if args.len() == 0 {
-        count = 1
-        header = month_name(month)
-    } else {
-        var i = 0
-        for arg in args {
-            if arg == "-m" || arg == "--month" {
-                month = args[i + 1].to_int() else 0
-                if month == 0 {
-                    header = args[i + 1].lower()
-                    month = map_month_index(header)
-                } else if month >= 1 && month <= 12 {
-                   header = month_name(month)
-                }
-            } else if arg == "-y" || arg == "--year" {
-                year = args[i + 1].to_int() else { return usage(2) }
-                header = month_name(month)            
-            } else if arg == "-n" || arg == "--number" {
-                count = args[i + 1].to_int() else { return usage(2) }
-                header = month_name(month)
-            } else if arg == "-d" || arg == "--date" {
-                day = args[i + 1].to_int() else { return usage(2) }
-                day_given = true
-                if map_day_month(month, year) < day { return usage(2) }
-                header = month_name(month)
-            }
-
-            i += 1
-        }
+    let today = Date { year: now.year, month: now.month, day: now.day }
+    var why = ""
+    let cmd = parse_args(env.args(), today, week_start(), mut why) else |_| {
+    	eprint("cal: {why}")
+    	return 2
     }
 
-    if count == 1 {
-    	let shown_today = year == now.year && month == now.month
-    	let mark = if day_given || shown_today then day else 0
+    if cmd.help {
+    	print_raw(usage_text())
+    	return 0
+    }
 
-    	render_month(year, month, header, mark, week_start(), color)
+    let color = cmd.highlight && (os_isatty(1) else false)
+
+    if cmd.count == 1 {
+    	let shown_today = cmd.year == cmd.today.year && cmd.month == cmd.today.month
+    	let mark = if shown_today then cmd.today.day else 0
+    	render_month(cmd.year, cmd.month, month_name(cmd.month), mark, cmd.first, color)
     } else {
-        render_months(header, map_month_index(header), count, year, day, color)
+        render_months(
+        	month_name(cmd.today.month),
+        	cmd.month,
+        	cmd.count,
+        	cmd.year,
+        	cmd.today.day,
+        	color,
+        )
     }
 
     0
