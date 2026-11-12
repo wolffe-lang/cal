@@ -177,8 +177,13 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 		return refused
 	}
 
+	if year_flag && count != 0 {
+		why = "-y shows a whole year, so -n has nothing to choose"
+		return refused
+	}
+
 	if centered && (month != 0 || count != 0 || words.len > 0) {
-		why = "-yc centers on today, so it takes no month, count, or year"
+		why = "-yc centers on today, so it takes no month, count or year"
 		return refused
 	}
 

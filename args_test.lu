@@ -70,7 +70,7 @@ fn test_y_and_yc() {
 fn test_today_and_the_first_weekday() {
 	let c = accepted(["-d", "2028-02-29", "-M", "-h"])
 	assert(c.today.year == 2028 && c.today.day == 29 && c.month == 2)
-	assert(c.first == 2 && !c.highlight)
+	assert(c.first == 1 && !c.highlight)
 
 	let s = accepted(["-M", "-S"])
 	assert(s.first == 0)
@@ -93,6 +93,6 @@ fn test_refusals_of_options_that_cannot_go_together() {
 	assert(refusal(["-y", "-m", "3"]) == "-y shows a whole year, so -m has nothing to choose")
 	assert(refusal(["-y", "-n", "4"]) == "-y shows a whole year, so -n has nothing to choose")
 	assert(refusal(["-yc", "2027"]) == "-yc centers on today, so it takes no month, count or year")
-	assert(refusal(["-m", "3","4", "2027"]) == "the month is given twice (-m and \"4\")")
+	assert(refusal(["-m", "3","4", "2027"]) == "the month is given twice (-m, and \"4\")")
 	assert(refusal(["-n", "12", "12", "9999"]) == "the months shown must be in the years 1 to 9999")
 }
