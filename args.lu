@@ -1,0 +1,246 @@
+//! The command line, read into a value before anything is printed.
+
+
+/// What the command line asked for: `count` months from `month` of `year`,
+/// with `today` the date the program takes to be today.
+struct Command {
+	year: int,
+	month: int,
+	count: int,
+	today: Date,
+	first: int,
+	highlight: bool,
+	help: bool
+}
+
+/// what `cal --help` prints.
+fn usage_text() -> str {
+	"""
+	usage: cal [-M | -S] [-h] [-d DATE] [-m MONTH] [-n COUNT] [[MONTH] YEAR]
+		   cal [-M | -S] [-h] [-d DATE] -y [YEAR]
+		   cal [-M | -S] [-h] [-d DATE] -yc
+	  -m, --month MONTH		the month to show: 1 to 12, or a name (march, mar)
+	  -n, --months COUNT	how many months, from the month shown
+	  -y, --year			January to December of YEAR, or of this year
+	  -yc, --year-centered	twelve months, this one the sixth
+	  -d, --today DATE		take DATE (YYYY-MM-DD) to be today
+	  -M, --monday			weeks start on Monday (also CAL_WEEK_START=monday)
+	  -S, --sunday			weeks start on Sunday
+	  -h, --no-highlight	reverse nothing, even on a terminal
+	"""
+}
+
+/// The word after the option at `i`, when there is one and it isn't itself
+/// an option.
+fn value_of(args: List[str], i: int) -> str ! {missing} {
+	if i + 1 >= args.len || args[i + 1].starts_with("-") {
+		return missing
+	}
+
+	args[i + 1]
+}
+
+/// A month from a word: 1 to 12, or an English month name or its first
+/// three letters, in any case.
+fn parse_month(word: str) -> int ! {not_month} {
+	if all_digits(word) {
+		let n = word.to_int() else 0
+
+		if n >= 1 && n <= 12 {
+			return n
+		}
+
+		return not_month
+	}
+
+	let w = word.lower()
+	for m in 1..=12 {
+		let name = month_name(m)
+		if w == name || w.len == 3 && name.starts_with(w) {
+			return m
+		}
+	}
+
+	not_month
+}
+
+/// A year from a word: 1 to 9999, digits only.
+fn parse_year(word: str) -> int ! {not_year} {
+	let n = word.to_int() else 0
+
+	if !all_digits(word) || n < 1 || n > 9999 {
+		return not_year
+	}
+
+	n
+}
+
+/// Read the command line into a Command, or refuse it: then `why` holds one
+/// line for standard error and the answer is the `refused` row.
+fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Command ! {refused} {
+	var today = now
+	var first = week_start
+	var month = 0
+	var count = 0
+	var year_flag = false
+	var centered = false
+	var highlight = true
+	var help = false
+	var words = List[str]()
+
+	var i = 0
+	while i < args.len {
+		let arg = args[i]
+
+		if arg == "-m" || arg == "--month" {
+			let word = value_of(args, i) else |_| {
+				why = "{arg} needs a month"
+				return refused
+			}
+
+			month = parse_month(word) else |_| {
+				why = "\"{word}\" is not a month (1 to 12, or a name such as march)"
+				return refused
+			}
+
+			i += 2
+		} else if arg == "-n" || arg == "--months" {
+			let word = value_of(args, i) else |_| {
+				why = "{arg} needs a number of months"
+				return refused
+			}
+
+			count = word.to_int() else 0
+			if !all_digits(word) || count < 1 {
+				why = "{arg} wants a number of months, 1 or more, not \"{word}\""
+				return refused
+			}
+
+			i += 2
+		} else if arg == "-d" || arg == "--today" {
+			let word = value_of(args, i) else |_| {
+				why = "{arg} needs a date as YYYY-MM-DD"
+				return refused
+			}
+
+			today = parse_date(word) else |e| match e {
+				shape => {
+					why = "{arg} wants a date as YYYY-MM-DD, not \"{word}\""
+					return refused
+				},
+				no_such_day => {
+					why = "{word} is not a date"
+					return refused
+				},
+			}
+
+			i += 2
+		} else if arg == "-y" || arg == "--year" {
+			year_flag = true
+			i += 1
+		} else if arg == "-yc" || arg == "--year-centered" {
+			centered = true
+			i += 1
+		} else if arg == "-M" || arg == "--monday" {
+			first = 1
+			i += 1
+		} else if arg == "-S" || arg == "--sunday" {
+			first = 0
+			i += 1
+		} else if arg == "-h" || arg == "--no-highlight" {
+			highlight = false
+			i += 1
+		} else if arg == "--help" {
+			help = true
+			i += 1
+		} else if arg.starts_with("-") {
+			why = "no option {arg} (cal --help lists them)"
+			return refused
+		} else {
+			(mut words).push(arg)
+			i += 1
+		}
+	}
+
+	if words.len > 2 {
+		why = "at most a month and a year, not {words.len} words"
+		return refused
+	}
+
+	if year_flag && centered {
+		why = "-y and -yc both choose the months: use one"
+		return refused
+	}
+
+	if year_flag && month != 0 {
+		why = "-y shows a whole year, so -m has nothing to choose"
+		return refused
+	}
+
+	if centered && (month != 0 || count != 0 || words.len > 0) {
+		why = "-yc centers on today, so it takes no month, count, or year"
+		return refused
+	}
+
+	var year = today.year
+
+	if words.len == 2 {
+		if year_flag {
+			why = "-y shows a whole year, so \"{words[0]}\" has nothing to choose"
+			return refused
+		}
+
+		if month != 0 {
+			why = "the month is given twice (-m, and \"{words[0]}\")"
+			return refused
+		}
+
+		month = parse_month(words[0]) else |_| {
+			why = "\"{words[0]}\" is not a month (1 to 12, or a name such as march)"
+			return refused
+		}
+	}
+
+	if words.len > 0 {
+		let word = words[words.len - 1]
+		year = parse_year(word) else |_| {
+			why = "{word} is not a year (1 to 9999)"
+			return refused
+		}
+	}
+
+	var start = if month != 0 then month else today.month
+	var n = if count != 0 then count else 1
+
+	if year_flag || words.len == 1 && month == 0 && count == 0 {
+		start = 1
+		n = 12
+	}
+
+	if centered {
+		start = today.month - 5
+		n = 12
+
+		if start < 1 {
+			start += 12
+			year -= 1
+		}
+	}
+
+	let last_year = year + (start - 1 + n - 1) / 12
+
+	if year < 1 || last_year > 9999 {
+		why = "the months shown must be in the years 1 to 9999"
+		return refused
+	}
+
+	Command {
+		year: year,
+		month: start,
+		count: n,
+		today: today,
+		first: first,
+		highlight: highlight,
+		help: help
+	}
+}

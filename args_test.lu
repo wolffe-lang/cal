@@ -1,0 +1,98 @@
+//! member: false
+//! Tests for args.lu: what the command line means, and what it refuses.
+
+fn today() -> Date {
+	Date { year: 2026, month: 11, day: 10 }
+}
+
+/// The Command for `words`, or a failed test if they are refused.
+fn accepted(words: List[str]) -> Command {
+	var why = ""
+
+	let c = parse_args(words, today(), 0, mut why) else |_| {
+		print("refused: {why}")
+		assert(false)
+
+		return Command {
+			year: 0,
+			month: 0,
+			count: 0,
+			today: today(),
+			first: 0, 
+			highlight: true,
+			help: false
+		}
+	}
+
+	c
+}
+
+/// The line `words` are refused with, or "(accepted)".
+fn refusal(words: List[str]) -> str {
+	var why = ""
+
+	let c = parse_args(words, today(), 0, mut why) else |_| {
+		return why
+	}
+
+	"(accepted)"
+}
+
+fn test_nothing_is_this_month() {
+	let c = accepted(List[str]())
+	assert(c.year == 2026 && c.month == 11 && c.count == 1)
+}
+
+fn test_one_number_is_a_whole_year() {
+	let c = accepted(["2027"])
+	assert(c.year == 2027 && c.month == 1 && c.count == 12)
+}
+
+fn test_two_words_are_a_month_and_a_year() {
+	let c = accepted(["march", "2027"])
+	assert(c.year == 2027 && c.month == 3 && c.count == 1)
+
+	let d = accepted(["-m", "Mar", "-n", "4", "2027"])
+	assert(d.year == 2027 && d.month == 3 && d.count == 4)
+}
+
+fn test_y_and_yc() {
+	let y = accepted(["-y"])
+	assert(y.year == 2026 && y.month == 1 && y.count == 12)
+
+	let yc = accepted(["-yc"])
+	assert(yc.year == 2026 && yc.month == 6 && yc.count == 12)
+
+	let early = accepted(["-yc", "-d", "2027-02-01"])
+	assert(early.year == 2026 && early.month == 9)
+}
+
+fn test_today_and_the_first_weekday() {
+	let c = accepted(["-d", "2028-02-29", "-M", "-h"])
+	assert(c.today.year == 2028 && c.today.day == 29 && c.month == 2)
+	assert(c.first == 2 && !c.highlight)
+
+	let s = accepted(["-M", "-S"])
+	assert(s.first == 0)
+}
+
+fn test_refusals_name_the_word() {
+	assert(refusal(["-x"]) == "no option -x (cal --help lists them)")
+	assert(refusal(["-n"]) == "-n needs a number of months")
+	assert(refusal(["-n", "-y"]) == "-n needs a number of months")
+	assert(refusal(["-n", "0"]) == "-n wants a number of months, 1 or more, not \"0\"")
+	assert(refusal(["-m", "foo"]) == "\"foo\" is not a month (1 to 12, or a name such as march)")
+	assert(refusal(["-m", "13"]) == "\"13\" is not a month (1 to 12, or a name such as march)")
+	assert(refusal(["10000"]) == "10000 is not a year (1 to 9999)")
+	assert(refusal(["-d", "31"]) == "-d wants a date as YYYY-MM-DD, not \"31\"")
+	assert(refusal(["-d", "2026-02-30"]) == "2026-02-30 is not a date")
+	assert(refusal(["1", "2", "3"]) == "at most a month and a year, not 3 words")
+}
+
+fn test_refusals_of_options_that_cannot_go_together() {
+	assert(refusal(["-y", "-m", "3"]) == "-y shows a whole year, so -m has nothing to choose")
+	assert(refusal(["-y", "-n", "4"]) == "-y shows a whole year, so -n has nothing to choose")
+	assert(refusal(["-yc", "2027"]) == "-yc centers on today, so it takes no month, count or year")
+	assert(refusal(["-m", "3","4", "2027"]) == "the month is given twice (-m and \"4\")")
+	assert(refusal(["-n", "12", "12", "9999"]) == "the months shown must be in the years 1 to 9999")
+}
