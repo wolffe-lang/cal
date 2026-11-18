@@ -8,6 +8,7 @@ struct Command {
 	month: int,
 	count: int,
 	today: Date,
+	whole_year: bool,
 	first: int,
 	highlight: bool,
 	help: bool
@@ -217,7 +218,9 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 	var start = if month != 0 then month else today.month
 	var n = if count != 0 then count else 1
 
-	if year_flag || words.len == 1 && month == 0 && count == 0 {
+	let whole_year = year_flag || words.len == 1 && month == 0 && count == 0
+
+	if whole_year {
 		start = 1
 		n = 12
 	}
@@ -244,6 +247,7 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 		month: start,
 		count: n,
 		today: today,
+		whole_year: whole_year,
 		first: first,
 		highlight: highlight,
 		help: help

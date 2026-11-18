@@ -1,132 +1,58 @@
+use std.env
+use std.fs
+use std.term
+
+
 const REV: str = "\x1b[7m"
 
 const OFF: str = "\x1b[27m"
 
-/// Print one month: its title, the weekday names, and a row for each week
-/// that has a day in it. `mark` is the day to reverse (0 for none) and
-/// `first` the weekday of the first column.
-fn render_month(year: int, month: int, header: str, mark: int, first: int, color: bool) {
-	print("{"{header},{year}":^21}")
-	print(weekday_names(first))
-
-	let cells = month_cells(year, month, first)
-
-	for row in 0..6 {
-		var line = ""
-
-		for col in 0..7 {
-			let d = cells[row * 7 + col]
-			if d == 0 {
-				if row > 0 {
-					break
-				}
-
-				line += "   "
-			} else if d == mark && color {
-				line += "{REV}{d:>2}{OFF} "
-			} else {
-				line += "{d:>2} "
-			}
+/// The width to lay the months out in: COLUMNS when it holds a number
+/// above 0, else the terminal's width when standard output is a terminal
+/// that knows it, else 80.
+fn output_width() -> int {
+	let columns = env.get("COLUMNS") else ""
+	if all_digits(columns) {
+		let n = columns.to_int() else 0
+		if n > 0 {
+			return n
 		}
+	}
 
-		if line != "" {
-			print(line)
-		}
+	let size = term.size(fs.stdout()) else |_| {
+		return 80
+	}
+
+	if size.columns > 0 then size.columns else 80
+}
+
+/// Print the months `cmd` asks for, as many side by side as the width
+/// allows. Today is marked in its own month only.
+fn print_months(cmd: Command, color: bool) {
+	var blocks = List[List[str]]()
+
+	for k in 0..cmd.count {
+		let month = (cmd.month - 1 + k) % 12 + 1
+		let year = cmd.year + (cmd.month - 1 + k) / 12
+		let name = capitalized(month_name(month))
+		let title = if cmd.whole_year then name else "{name} {year}"
+		let shown_today = year == cmd.today.year && month == cmd.today.month
+		let mark = if shown_today then cmd.today.day else 0
+
+		(mut blocks).push(month_block(year, month, title, mark, cmd.first, color))
+	}
+
+	let across = across_for(blocks.len, output_width())
+
+	if cmd.whole_year {
+		let used = across * (BLOCK + GAP) - GAP
+		let heading = "{cmd.year}"
+		print("{" ".repeat((used - heading.len) / 2)}{heading}")
+		print("")
+	}
+
+	for line in layout(blocks, across) {
+		print(line)
 	}
 }
 
-fn draw_zeller_line(m: int, year: int, name: str, color: bool, mark: int) -> (str, int) {
-    var line = ""
-    var i = 1
-    var month = map_month_index(name)
-    var date = zeller(m, month, year)
-
-    if date == 0 {
-        for k in 0..6 {
-            line += "   "
-        }
-        line += if i == mark && color then "{REV} {i} {OFF}" else " {i} "
-        i += 1
-    } else {
-        for k in 0..date - 1 {
-            line += "   "
-        }
-        for k in date - 1..7 {
-            line += if i == mark && color then "{REV} {i} {OFF}" else " {i} "
-            i += 1
-        }
-    }
-
-    (line, i)
-}
-
-fn render_months(header: str, start: int, count: int, year: int, day: int, color: bool) {
-    var i = count, j = 0, k = 0
-    var header_line = "",
-        line = "",
-        remainder_line = "",
-        day_line = "Su Mo Tu We Th Fr Sa",
-        temp = ""
-    var remainder_lines = List[str]()
-    var end = start + count - 12
-    var cut = count - end
-    var leftovers = Map[str, int]()
-
-    while i > 0 {
-    	let name = month_name((start - 1 + j) % 12 + 1)
-    	let y = year + (start - 1 + j) / 12
-
-        header_line += "{"{name},{y}":^21}"
-        header_line += "   "
-        var (l, ii) = draw_zeller_line(1, y, name, color, if name == header then day else 0)
-        line += l
-        line += "   "
-
-        leftovers[name] = ii
-
-        i -= 1
-        j += 1
-    }
-
-    while k <= 4 {
-        temp = ""
-        var col = 0
-        
-        for month in leftovers.keys() {
-            i = leftovers[month] else 0
-            let y = year + (start - 1 + col) / 12
-            
-            for q in 0..7 {
-            	if i + q > map_day_month(map_month_index(month), y) {
-                    for p in q..7 {
-                        temp += "   "
-                    }
-                    break
-                }
-                if month == header && i + q == day && color {
-                    temp += if day < 10 then "{REV} { day } {OFF}" else "{REV}{ day } {OFF}"
-                } else {
-                    temp += if i + q < 10 then " { i + q } " else "{i + q} "
-                }
-
-                leftovers[month] = i + q + 1
-            }
-
-            temp += "   "
-            col += 1
-        }
-        (mut remainder_lines).push(temp)
-        k += 1
-    }
-
-    print(header_line)
-    for k in 0..count - 1 {
-        day_line += "    "
-        day_line += "Su Mo Tu We Th Fr Sa"
-    }
-    print(day_line)
-    print(line)
-    for line in remainder_lines {
-        print(line)
-    }
-}

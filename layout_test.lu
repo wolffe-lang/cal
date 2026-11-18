@@ -1,0 +1,58 @@
+//! member: false
+//! Tests for layout.lu: month blocks, and how many go side by side.
+
+fn test_across_for_named_widths() {
+    assert(across_for(12, 19) == 1)
+    assert(across_for(12, 20) == 1)
+    assert(across_for(12, 41) == 1)
+    assert(across_for(12, 42) == 2)
+    assert(across_for(12, 80) == 3)
+    assert(across_for(12, 132) == 6)
+    assert(across_for(12, 250) == 6)
+    assert(across_for(3, 250) == 3)
+    assert(across_for(13, 80) == 3)
+    assert(across_for(24, 250) == 8)
+    assert(across_for(1, 80) == 1)
+}
+
+fn test_a_block_is_as_tall_as_its_weeks() {
+    assert(month_block(2026, 2, "February", 0, 0, false).len == 6)
+    assert(month_block(2026, 11, "November", 0, 0, false).len == 7)
+    assert(month_block(2026, 8, "August", 0, 0, false).len == 8)
+}
+
+fn test_no_block_line_is_wider_than_a_block() {
+    for m in 1..=12 {
+        for line in month_block(2026, m, "September 2026", 0, 1, false) {
+            assert(line.len <= BLOCK)
+        }
+    }
+}
+
+fn test_layout_fits_the_width() {
+    var blocks = List[List[str]]()
+    for m in 1..=12 {
+        (mut blocks).push(month_block(2026, m, month_name(m), 0, 0, false))
+    }
+    for width in [22, 42, 80, 132, 250] {
+        for line in layout(blocks, across_for(12, width)) {
+            assert(line.len <= width)
+        }
+    }
+}
+
+fn test_rows_of_blocks_are_one_blank_line_apart() {
+    var blocks = List[List[str]]()
+    for m in 1..=2 {
+        (mut blocks).push(month_block(2026, m, month_name(m), 0, 0, false))
+    }
+    let lines = layout(blocks, 1)
+    assert(lines.len == 7 + 1 + 6)
+    assert(lines[7] == "")
+}
+
+fn test_capitalized() {
+	assert(capitalized("november") == "November")
+	assert(capitalized("may") == "May")
+	assert(capitalized("") == "")
+}

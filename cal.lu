@@ -7,7 +7,6 @@
 use std.env
 use std.time
 
-const WIDTH: int = 3 * 7
 
 /// The weekday a week starts on: Monday (1) when the environment variable
 /// CAL_WEEK_START says monday, Sunday (0) otherwise.
@@ -40,20 +39,7 @@ fn main() -> int {
 
     let color = cmd.highlight && (os_isatty(1) else false)
 
-    if cmd.count == 1 {
-    	let shown_today = cmd.year == cmd.today.year && cmd.month == cmd.today.month
-    	let mark = if shown_today then cmd.today.day else 0
-    	render_month(cmd.year, cmd.month, month_name(cmd.month), mark, cmd.first, color)
-    } else {
-        render_months(
-        	month_name(cmd.today.month),
-        	cmd.month,
-        	cmd.count,
-        	cmd.year,
-        	cmd.today.day,
-        	color,
-        )
-    }
+    print_months(cmd, color) 
 
     0
 }

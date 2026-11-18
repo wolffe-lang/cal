@@ -18,6 +18,7 @@ fn accepted(words: List[str]) -> Command {
 			month: 0,
 			count: 0,
 			today: today(),
+			whole_year: false,
 			first: 0, 
 			highlight: true,
 			help: false
@@ -46,6 +47,7 @@ fn test_nothing_is_this_month() {
 fn test_one_number_is_a_whole_year() {
 	let c = accepted(["2027"])
 	assert(c.year == 2027 && c.month == 1 && c.count == 12)
+	assert(c.whole_year)
 }
 
 fn test_two_words_are_a_month_and_a_year() {
@@ -62,6 +64,7 @@ fn test_y_and_yc() {
 
 	let yc = accepted(["-yc"])
 	assert(yc.year == 2026 && yc.month == 6 && yc.count == 12)
+	assert(y.whole_year && !yc.whole_year)
 
 	let early = accepted(["-yc", "-d", "2027-02-01"])
 	assert(early.year == 2026 && early.month == 9)

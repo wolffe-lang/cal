@@ -1,0 +1,109 @@
+//! Months as blocks of lines, and blocks laid out side by side to a width.
+
+/// A month block's width: seven days of two columns, one space apart
+const BLOCK: int = 20
+
+/// The space between two blocks side by side
+const GAP: int = 2
+
+/// A word with a capital first letter: "november" becomes "November".
+fn capitalized(word: str) -> str {
+	if word.len == 0 {
+		return word
+	}
+
+	"{word[..1].upper()}{word[1..]}"
+}
+
+/// One month as a list of lines: the title centered, the weekday names, and
+/// a row for each week that has a day in it. `mark` is the day to reverse
+/// (0 for none) and `first` the weekday of the first column.
+fn month_block(year: int, month: int, title: str, mark: int, first: int, color: bool) -> List[str] {
+	var lines = List[str]()
+
+	(mut lines).push("{title:^20}")
+	(mut lines).push(weekday_names(first))
+
+	let cells = month_cells(year, month, first)
+
+	for row in 0..6 {
+		var line = ""
+		for col in 0..7 {
+			let d = cells[row * 7 + col]
+			if d == 0 && row > 0 {
+				break
+			}
+
+			if col > 0 {
+				line += " "
+			}
+
+			if d == 0 {
+				line += "  "
+			} else if d == mark && color {
+				line += "{REV}{d:>2}{OFF}"
+			} else {
+				line += "{d:>2}"
+			}
+		}
+
+		if line != "" {
+			(mut lines).push(line)
+		}
+	}
+
+
+	lines
+}
+
+/// How many blocks go side by side in `width` columns: as many as fit,
+/// then evened out, so that 12 months with room for 11 come out as two
+/// rows of 6 rather than 11 and a lone December.
+fn across_for(count: int, width: int) -> int {
+	let fit = (width + GAP) / (BLOCK + GAP)
+	let most = if fit < 1 then 1 else fit
+	let rows = (count + most - 1) / most
+
+	(count + rows - 1) / rows
+}
+
+/// The blocks in rows of `across`, GAP columns apart, with a blank line
+/// between rows of blocks and no spaces at the ends of lines.
+fn layout(blocks: List[List[str]], across: int) -> List[str] {
+	var out = List[str]()
+
+	var start = 0
+	while start < blocks.len {
+		let end = if start + across < blocks.len then start + across else blocks.len
+		var height = 0
+
+		for b in start..end {
+			if blocks[b].len > height {
+				height = blocks[b].len
+			}
+		}
+
+		if start > 0 {
+			(mut out).push("")
+		}
+
+		for i in 0..height {
+			var line = ""
+			for b in start..end {
+				let part = if i < blocks[b].len then blocks[b][i] else ""
+
+				line += "{part:<20}"
+
+				if b < end - 1 {
+					line += " ".repeat(GAP)
+				}
+			}
+
+			(mut out).push(line.trim_end())
+		}
+
+		start = end
+	}
+
+	out
+}

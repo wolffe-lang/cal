@@ -10,24 +10,6 @@ fn is_leap(year: int) -> bool {
     return year % 4 == 0 && year % 100 != 0 || year % 400 == 0
 }
 
-fn map_month_index(month: str) -> int {
-    match month {
-        "january" => 1,
-        "february" => 2,
-        "march" => 3,
-        "april" => 4,
-        "may" => 5,
-        "june" => 6,
-        "july" => 7,
-        "august" => 8,
-        "september" => 9,
-        "october" => 10,
-        "november" => 11,
-        "december" => 12,
-        _ => 0,
-    }
-}
-
 fn month_name(month: int) -> str {
 	match month {
 		1 => "january",
