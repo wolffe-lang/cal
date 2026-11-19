@@ -1,0 +1,32 @@
+//! A grid of cells: a character and how it is drawn, in every column of
+//! every line. Text goes into cells; only the last step turns them into
+//! bytes, so an attribute can never take a column.
+
+/// How a cell is drawn.
+const PLAIN: int = 0
+
+const REVERSE: int = 1
+
+/// One column of one line.
+struct Cell {
+	ch: char,
+	attr: int,
+}
+
+/// `height` lines of `width` cells, stored line after line.
+struct Grid {
+	width: int,
+	height: int,
+	cells: List[Cell],
+}
+
+/// A grid of blank, plain cells.
+fn blank_grid(width: int, height: int) -> Grid {
+	var cells = List[Cell]()
+
+	for k in 0..width * height {
+		(mut cells).push(Cell { ch: ' ', attr: PLAIN })
+	}
+
+	Grid { width: width, height: height, cells: cells }
+}
