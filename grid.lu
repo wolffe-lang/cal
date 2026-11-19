@@ -30,3 +30,87 @@ fn blank_grid(width: int, height: int) -> Grid {
 
 	Grid { width: width, height: height, cells: cells }
 }
+
+/// Put `text` into the grid from line `row`, column `col`, one character
+/// to a cell. Whatever falls outside the grid is dropped.
+fn put_text(mut g: Grid, row: int, col: int, text: str, attr: int) {
+	var c = col
+
+	for ch in text.chars() {
+		if row >= 0 && row < g.height && c >= 0 && c < g.width {
+			g.cells[row * g.width + c] = Cell { ch: ch, attr: attr}
+		}
+
+		c += 1
+	}
+}
+
+/// Copy `block` into `g` with its top left corner at line `top`, column
+/// `left`. Whatever falls outside `g` is dropped.
+fn place(mut g: Grid, block: Grid, top: int, left: int) {
+	for r in 0..block.height {
+		for c in 0..block.width {
+			if top + r < g.height && left + c < g.width {
+				g.cells[(top + r) * g.width + left + c] = block.cells[r * block.width + c]
+			}
+		}
+	}
+}
+
+/// A character's bytes in UTF-8, added to `out`.
+fn push_char(mut out: List[byte], ch: char) {
+	let n = ch as int 
+
+	if n < 128 {
+		(mut out).push(n as byte)
+	} else {
+		for b in "{ch}".bytes() {
+			(mut out).push(b)
+		}
+	}
+}
+
+/// A string's bytes, added to `out`.
+fn push_text(mut out: List[byte], text: str) {
+	for b in text.bytes() {
+		(mut out).push(b)
+	}
+}
+
+/// Whether cell `i` shows nothing: a plain blank.
+fn is_blank(g: Grid, i: int) -> bool  {
+	g.cells[i].ch == ' ' && g.cells[i].attr == PLAIN
+}
+
+/// The grid as bytes to write: each line without its trailing blanks, and
+/// a newline. With `marks`, an attribute is switched on where it starts
+/// and off wherer it stops; without, the characters alone.
+fn grid_bytes(g: Grid, marks: bool) -> List[byte] {
+	var out = List[byte]()
+
+	for r in 0..g.height {
+		var end = g.width
+		while end > 0 && is_blank(g, r * g.width + end - 1) {
+			end -= 1
+		}
+
+		var attr = PLAIN
+		for c in 0..end {
+			let i = r * g.width + c
+			if marks && g.cells[i].attr != attr {
+				attr = g.cells[i].attr
+				push_text(mut out, if attr == REVERSE then "\x1b[7m" else "\x1b[0m")
+			}
+
+			push_char(mut out, g.cells[i].ch)
+		}
+
+		if attr != PLAIN {
+			push_text(mut out, "\x1b[0m")
+		}
+
+		(mut out).push(10 as byte)
+	}
+
+	out
+}
