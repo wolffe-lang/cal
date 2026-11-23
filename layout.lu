@@ -1,4 +1,4 @@
-//! Months as blocks of lines, and blocks laid out side by side to a width.
+//! Months as blocks of cells, and blocks laid out side by side to a width.
 
 /// A month block's width: seven days of two columns, one space apart
 const BLOCK: int = 20
@@ -15,45 +15,32 @@ fn capitalized(word: str) -> str {
 	"{word[..1].upper()}{word[1..]}"
 }
 
-/// One month as a list of lines: the title centered, the weekday names, and
-/// a row for each week that has a day in it. `mark` is the day to reverse
-/// (0 for none) and `first` the weekday of the first column.
-fn month_block(year: int, month: int, title: str, mark: int, first: int, color: bool) -> List[str] {
-	var lines = List[str]()
-
-	(mut lines).push("{title:^20}")
-	(mut lines).push(weekday_names(first))
-
+/// One month as a grid BLOCK columns wide: the title centered, the weekday
+/// names, and a line for each week that has a day in it. The day `mark`
+/// (0 for none) is reversed, and `first` is the weekday of the first
+/// column.
+fn month_block(year: int, month: int, title: str, mark: int, first: int) -> Grid {
 	let cells = month_cells(year, month, first)
 
-	for row in 0..6 {
-		var line = ""
-		for col in 0..7 {
-			let d = cells[row * 7 + col]
-			if d == 0 && row > 0 {
-				break
-			}
+	var weeks = 1
+	while weeks < 6 && cells[weeks * 7] != 0 {
+		weeks += 1
+	}
 
-			if col > 0 {
-				line += " "
-			}
+	var g  = blank_grid(BLOCK, 2 + weeks)
 
-			if d == 0 {
-				line += "  "
-			} else if d == mark && color {
-				line += "{REV}{d:>2}{OFF}"
-			} else {
-				line += "{d:>2}"
-			}
-		}
+	put_text(mut g, 0, (BLOCK - title.chars().len) / 2, title, PLAIN)
+	put_text(mut g, 1, 0, weekday_names(first), PLAIN)
 
-		if line != "" {
-			(mut lines).push(line)
+	for k in 0..weeks * 7 {
+		let d = cells[k]
+		if d != 0 {
+			let attr = if d == mark then REVERSE else PLAIN
+			put_text(mut g, 2 + k / 7, k % 7 * 3, "{d:>2}", attr)
 		}
 	}
 
-
-	lines
+	g
 }
 
 /// How many blocks go side by side in `width` columns: as many as fit,
@@ -67,43 +54,52 @@ fn across_for(count: int, width: int) -> int {
 	(count + rows - 1) / rows
 }
 
+/// The height of the tallest of blocks `start` to `end - 1`.
+fn tallest(blocks: List[Grid], start: int, end: int) -> int {
+	var height = 0
+
+	for b in start..end {
+		if blocks[b].height > height {
+			height = blocks[b].height
+		}
+	}
+
+	height
+}
+
 /// The blocks in rows of `across`, GAP columns apart, with a blank line
-/// between rows of blocks and no spaces at the ends of lines.
-fn layout(blocks: List[List[str]], across: int) -> List[str] {
-	var out = List[str]()
+/// between rows of blocks, under `top` blank lines left for a heading.
+fn layout(blocks: List[Grid], across: int, top: int) -> Grid {
+	var height = top
 
 	var start = 0
 	while start < blocks.len {
 		let end = if start + across < blocks.len then start + across else blocks.len
-		var height = 0
-
-		for b in start..end {
-			if blocks[b].len > height {
-				height = blocks[b].len
-			}
-		}
-
 		if start > 0 {
-			(mut out).push("")
+			height += 1
 		}
 
-		for i in 0..height {
-			var line = ""
-			for b in start..end {
-				let part = if i < blocks[b].len then blocks[b][i] else ""
-
-				line += "{part:<20}"
-
-				if b < end - 1 {
-					line += " ".repeat(GAP)
-				}
-			}
-
-			(mut out).push(line.trim_end())
-		}
-
+		height += tallest(blocks, start, end)
 		start = end
 	}
 
-	out
+	var page = blank_grid(across * (BLOCK + GAP) - GAP, height)
+	var row = top
+
+	start = 0
+	while start < blocks.len {
+		let end = if start + across < blocks.len then start + across else blocks.len
+		if start > 0 {
+			row += 1
+		}
+
+		for b in start..end {
+			place(mut page, blocks[b], row, (b - start) * (BLOCK + GAP))
+		}
+
+		row += tallest(blocks, start, end)
+		start = end
+	}
+
+	page
 }

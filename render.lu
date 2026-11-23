@@ -3,10 +3,6 @@ use std.fs
 use std.term
 
 
-const REV: str = "\x1b[7m"
-
-const OFF: str = "\x1b[27m"
-
 /// The width to lay the months out in: COLUMNS when it holds a number
 /// above 0, else the terminal's width when standard output is a terminal
 /// that knows it, else 80.
@@ -27,9 +23,10 @@ fn output_width() -> int {
 }
 
 /// Print the months `cmd` asks for, as many side by side as the width
-/// allows. Today is marked in its own month only.
-fn print_months(cmd: Command, color: bool) {
-	var blocks = List[List[str]]()
+/// allows, in one write. Today is reversed in its own month when `marks`
+/// is on.
+fn print_months(cmd: Command, marks: bool) -> () ! {unwritten} {
+	var blocks = List[Grid]()
 
 	for k in 0..cmd.count {
 		let month = (cmd.month - 1 + k) % 12 + 1
@@ -39,20 +36,21 @@ fn print_months(cmd: Command, color: bool) {
 		let shown_today = year == cmd.today.year && month == cmd.today.month
 		let mark = if shown_today then cmd.today.day else 0
 
-		(mut blocks).push(month_block(year, month, title, mark, cmd.first, color))
+		(mut blocks).push(month_block(year, month, title, mark, cmd.first))
 	}
 
 	let across = across_for(blocks.len, output_width())
+	let top = if cmd.whole_year then 2 else 0
+	var page = layout(blocks, across, top)
 
 	if cmd.whole_year {
-		let used = across * (BLOCK + GAP) - GAP
 		let heading = "{cmd.year}"
-		print("{" ".repeat((used - heading.len) / 2)}{heading}")
-		print("")
+		put_text(mut page, 0, (page.width - heading.len) / 2, heading, PLAIN)
 	}
 
-	for line in layout(blocks, across) {
-		print(line)
+	var out = fs.stdout()
+	fs.write_chunk(mut out, grid_bytes(page, marks)) else |_| {
+		return unwritten
 	}
 }
 

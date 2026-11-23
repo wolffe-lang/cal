@@ -15,6 +15,15 @@ fn week_start() -> int {
 	if value.lower() == "monday" then 1 else 0
 }
 
+/// Whether to reverse today: on a terminal that draws attributes, unless
+/// -h says not to. TERM=dumb names a terminal that draws none. NO_COLOR
+/// asks for no color, and reverse video is not a color (no-color.org),
+/// so it changes nothing here.
+fn marks_wanted(highlight: bool) -> bool {
+	let term_name = env.get("TERM") else ""
+	highlight && term_name != "dumb" && (os_isatty(1) else false)
+}
+
 
 fn main() -> int {
     let seconds = time.unix_ms() / 1000
@@ -37,9 +46,10 @@ fn main() -> int {
     	return 0
     }
 
-    let color = cmd.highlight && (os_isatty(1) else false)
-
-    print_months(cmd, color) 
+    print_months(cmd, marks_wanted(cmd.highlight)) else |_| {
+    	eprint("cal: can't write to standard output")
+    	return 1
+    } 
 
     0
 }
