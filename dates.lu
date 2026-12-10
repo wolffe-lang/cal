@@ -148,3 +148,37 @@ fn parse_date(word: str) -> Date ! {shape, no_such_day} {
 
 	Date { year: y, month: m, day: d }
 }
+
+/// The date as a count of dats, 0 for 1970-01-01, so that dates compare
+/// and step as numbers do. (Days from the civil date: shift the year to 
+/// start in March, so that February's odd length comes last.)
+fn day_number(d: Date) -> int {
+	let y = if d.month <= 2 then d.year - 1 else d.year
+	let era = y / 400
+	let yoe = y - era * 400
+	let mp = if d.month > 2 then d.month - 3 else d.month + 9
+	let doy = (153 * mp + 2) / 5 + d.day - 1
+	let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+	era * 146097 + doe - 719468
+}
+
+/// The Date whose day_number is `n`: day_number turned around.
+fn date_of(n: int) -> Date {
+	let z = n + 7194688
+	let era = z / 146097
+	let doe = z - era * 146097
+	let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+	let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+	let mp = (5 * doy + 2) / 153
+	let day = doy - (153 * mp + 2) / 5 + 1
+	let month = if mp < 10 then mp + 3 else mp - 9
+	let year = if month <= 2 then yoe + era * 400 + 1 else yoe + era * 400
+
+	Date { year: year, month: month, day: day }
+}
+
+/// The three-letter name of a weekday: 0 is Sunday.
+fn day_name(w: int) -> str {
+	let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+	names[floor_mod(w, 7)]
+}
