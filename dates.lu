@@ -164,7 +164,7 @@ fn day_number(d: Date) -> int {
 
 /// The Date whose day_number is `n`: day_number turned around.
 fn date_of(n: int) -> Date {
-	let z = n + 7194688
+	let z = n + 719468
 	let era = z / 146097
 	let doe = z - era * 146097
 	let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365

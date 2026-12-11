@@ -120,3 +120,29 @@ fn test_dates_parse_or_say_why() {
 
 	assert(saw_no_day)
 }
+
+fn test_day_numbers() {
+    assert(day_number(Date { year: 1970, month: 1, day: 1 }) == 0)
+    assert(day_number(Date { year: 2026, month: 11, day: 10 }) == 20767)
+    assert(day_number(Date { year: 2028, month: 2, day: 29 }) == 21243)
+    assert(day_number(Date { year: 1, month: 1, day: 1 }) == -719162)
+    assert(day_number(Date { year: 9999, month: 12, day: 31 }) == 2932896)
+}
+
+fn test_date_of_turns_day_number_around() {
+    var n = day_number(Date { year: 1, month: 1, day: 1 })
+    let last = day_number(Date { year: 9999, month: 12, day: 31 })
+    while n <= last {
+        let d = date_of(n)
+        assert(day_number(d) == n)
+        assert(d.day >= 1 && d.day <= map_day_month(d.month, d.year))
+        n += 997
+    }
+    let leap = date_of(21243)
+    assert(leap.year == 2028 && leap.month == 2 && leap.day == 29)
+}
+
+fn test_day_names() {
+    assert(day_name(weekday(2026, 11, 10)) == "Tue")
+    assert(day_name(0) == "Sun" && day_name(6) == "Sat")
+}
