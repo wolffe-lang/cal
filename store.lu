@@ -29,7 +29,7 @@ fn store_place() -> Place ! {no_home} {
 		return Place { dir: dir, shown: dir }
 	}
 
-	let home = env.get("HOME")
+	let home = env.get("HOME") else ""
 
 	if home == "" {
 		return no_home
@@ -93,4 +93,78 @@ fn file_date(word: str, mut why: str) -> Date ! {unreadable} {
 	}
 
 	d
+}
+
+/// One line of the events file as an Event, or the `unreadable` row with
+/// the reason in `why`. The fields aree one or more spaces apart; the title
+/// is the rest of the line, keeping its own spacing.
+fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
+	let b = text.bytes()
+	var at = skip_spaces(b, 0)
+	var end = word_end(b, at)
+	let days = text[at..end]
+	var first_word = days
+	var last_word = days
+	let dots = days.find("..") else -1
+
+	if dots >= 0 {
+		first_word = days[..dots]
+		last_word = days[dots + 2..]
+	}
+
+	let first = file_date(first_word, mut why)?
+	let last = file_date(last_word, mut why)?
+
+	if day_number(last) < day_number(first) {
+		why = "{days} ends before it starts"
+		return unreadable
+	}
+
+	var start = -1
+	var finish = -1
+	at = skip_spaces(b, end)
+	end = word_end(b, at)
+
+	let word = text[at..end]
+	if word.len > 0 && b[at] as int >= 48 && b[at] as int <= 57 && word.contains(":") {
+		let times = word.split("-")
+		if times.len > 2 {
+			why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
+			return unreadable
+		}
+
+		start = parse_time(times[0]) else |_| {
+			why = "{word} is not a time, (HH:MM, or HH:MM-HH:MM)"
+			return unreadable
+		}
+
+		if times.len == 2 {
+			finish = parse_time(times[1]) else |_| {
+				why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
+				return unreadable
+			}
+		}
+
+		if dots >= 0 {
+			why = "{days} is a run of days, which takes no time"
+			return unreadable
+		}
+
+		at = skip_spaces(b, end)
+	}
+
+	let title = text[at..].trim()
+	if title.len == 0 {
+		why = "{days} needs a title"
+		return unreadable
+	}
+
+	for c in title.bytes() {
+		if c as int < 32 || c as int == 127 {
+			why = "the title has a control character in it"
+			return unreadable
+		}
+	}
+
+	Event { line: line, first: first, last: last, start: start, end: finish, title: title }
 }
