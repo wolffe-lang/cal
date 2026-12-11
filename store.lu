@@ -1,0 +1,39 @@
+//! The store: where cal keeps its files, and reading the events in them
+
+use std.env
+use std.fs
+
+/// One event: the days it covers (one day when `first` and `last` are the
+/// same), its time in minutes after midnight (`start` -1 for none, `end`
+/// -1 for a moment), its title, and the line of the file it came from.
+struct Event {
+	line: int,
+	first: Date,
+	last: Date,
+	start: int,
+	end: int,
+	title: str,
+}
+
+/// The directory cal keeps its files in, and how to name it in a message
+struct Place {
+	dir: str,
+	shown: str,
+}
+
+/// CAL_DIR when it is set and not empty, else .cal in HOME
+fn store_place() -> Place ! {no_home} {
+	let dir = env.get("CAL_DIR") else ""
+
+	if dir != "" {
+		return Place { dir: dir, shown: dir }
+	}
+
+	let home = env.get("HOME")
+
+	if home == "" {
+		return no_home
+	}
+
+	Place { dir: fs.join(home, ".cal"), shown: "~/.cal" }
+}
