@@ -168,3 +168,56 @@ fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
 
 	Event { line: line, first: first, last: last, start: start, end: finish, title: title }
 }
+
+/// Whether a line of a file holds nothing: blank, or a comment
+fn is_note(text: str) -> bool {
+	let t = text.trim()
+
+	t.len == 0 || t.starts_with("#")
+}
+
+/// The events in `place`'s events file. A missing directory or file is an
+/// empty calendar. A line that can't be read stays in the file as it is,
+/// and is reported on standard error. When the file itself can't be read,
+/// `why` says so.
+fn read_events(placec: Place, mut why: str) -> List[Event] ! {unreadable} {
+	let path = fs.join(place.dir, "events")
+	var events = List[Event]()
+
+	let text = fs.read_text(path) else |e| match e {
+		not_found => {
+			return events
+		},
+		denied => {
+			why = "{place.shown}/events: denied"
+			return unreadable
+		},
+		utf8 => {
+			why = "{place.shown}/events: not UTF-8 text"
+			return unreadable
+		},
+		io => {
+			why = "{place.shown}/events: can't be read"
+			return unreadable
+		},
+	}
+
+	var n = 0
+	for raw in text.lines() {
+		n += 1
+
+		if is_note(raw) {
+			continue
+		}
+
+		var reason = ""
+		let event = parse_event(raw, n, mut reason) else |_| {
+			eprint("cal: {place.shown}/events:{n}: kept, not read: {reason}")
+			continue
+		}
+
+		(mut events).push(event)
+	}
+
+	events
+}
