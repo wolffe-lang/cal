@@ -37,3 +37,60 @@ fn store_place() -> Place ! {no_home} {
 
 	Place { dir: fs.join(home, ".cal"), shown: "~/.cal" }
 }
+
+/// Minutes after midnight from `HH:MM`, 00:00 to 23:59
+fn parse_time(word: str) -> int ! {not_time} {
+	let parts = word.split(":")
+	if parts.len != 2 || parts[0].len != 2 || parts[1].len != 2 {
+		return not_time
+	}
+
+	if !all_digits(parts[0]) || !all_digits(parts[1]) {
+		return not_time
+	}
+
+	let h = parts[0].to_int() else 0
+	let m = parts[1].to_int() else 0
+
+	if h > 23 || m > 59 {
+		return not_time
+	}
+
+	h * 60 + m
+}
+
+/// Where the run of spaces at `at` in `b` ends
+fn skip_spaces(b: List[byte], at: int) -> int {
+	var i = at
+	while i < b.len && b[i] as int == 32 {
+		i += 1
+	}
+
+	i
+}
+
+/// Where the word at `at` in `b` ends: at the next space, or the end
+fn word_end(b: List[byte], at: int) -> int {
+	var i = at
+	while i < b.len && b[i] as int != 32 {
+		i += 1
+	}
+
+	i
+}
+
+/// A date of the events file, or why not in `why`
+fn file_date(word: str, mut why: str) -> Date ! {unreadable} {
+	let d = parse_date(word) else |e| match e {
+		shape => {
+			why = "\"{word}\" is not a date (YYYY-MM-DD)"
+			return unreadable
+		},
+		no_such_day => {
+			why = "{word} is not a date"
+			return unreadable
+		},
+	}
+
+	d
+}
