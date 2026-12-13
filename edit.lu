@@ -1,0 +1,65 @@
+//! `cal add` and `cal rm`: changing the events file from the command line.
+
+use std.fs
+
+/// The events file's lines, read under the lock `cal` holds, or an exit
+/// status after saying why not.
+fn locked_lines(place: Place, mut why: str) -> List[str] ! {unreadable} {
+    let text = file_text(place, "events", mut why)?
+    split_lines(text)
+}
+
+/// `cal add EVENT…`: the words, joined by single spaces, must read as a
+/// line of the events file; then the line goes at the end of it. Answers
+/// the exit status.
+fn add_command(words: List[str]) -> int {
+    if words.len == 0 {
+        eprint("cal add: add what? (cal add 2026-11-12 14:00-15:30 dentist)")
+        return 2
+    }
+    
+    var line = words[0]
+    
+    for k in 1..words.len {
+        line += " {words[k]}"
+    }
+    
+    var why = ""
+    
+    let checked = parse_event(line, 0, mut why) else |_| {
+        eprint("cal add: {why}")
+        return 2
+    }
+
+    let place = store_place() else |_| {
+        eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
+        return 1
+    }
+    
+    make_place(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    var lock = take_lock(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    var lines = locked_lines(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    (mut lines).push(line)
+    
+    replace_file(place, "events", lines, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    fs.close(take lock) else |_| {}
+    print("added line {lines.len}: {line}")
+    
+    0
+}
