@@ -2,6 +2,7 @@
 //! half-written file
 
 use std.fs
+use std.time
 
 /// A file's lines, each as it is in the file without its "\n" (a "\r"
 /// before it stays with its line). A last line with no "\n" is a line too.
@@ -20,7 +21,7 @@ fn split_lines(text: str) -> List[str] {
 	lines
 }
 
-/// Make the store's directory, readable by you alone, unless it is there.
+/// make the store's directory, readable by you alone, unless it is there.
 fn make_place(place: Place, mut why: str) -> () ! {failed} {
     fs.create_dir_mode(place.dir, 0o700) else |e| match e {
         exists => {
@@ -48,3 +49,43 @@ fn make_place(place: Place, mut why: str) -> () ! {failed} {
         },
     }
 }
+
+/// take the store's lock, the file `lock` in its directory. While another
+/// cal holds it, try again every tenth of a second for five seconds.
+fn take_lock(place: Place, mut why: str) -> fs.File ! {busy, failed} {
+    var f = fs.create(fs.join(place.dir, "lock")) else |_| {
+        why = "{place.shown}/lock can't be opened"
+        return failed
+    }
+    
+    for tries in 0..50 {
+        var held = false
+        fs.lock(mut f, fs.LOCK_EXCLUSIVE) else |e| match e {
+            busy => {
+                held = true
+            },
+            invalid => {
+                why = "{place.shown}/lock can't be taken"
+                return failed
+            },
+            io => {
+                why = "{place.shown}/lock can't be taken"
+                return failed
+            },
+            unsupported => {
+                why = "{place.shown}/lock can't be taken: this system keeps no locks"
+                return failed
+            },
+        }
+        
+        if !held {
+            return f
+        }
+        
+        time.sleep(time.millis(100))
+    }
+    
+    why = "{place.shown} is busy (another cal is saving); nothing was changed"
+    busy
+}
+
