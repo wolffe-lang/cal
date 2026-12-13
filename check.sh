@@ -27,6 +27,19 @@ for args in golden/*.args; do
 	fi
 done
 
+# golden/writes.sh changes a store made for it, writes.tmp, and
+# golden/writes.out is what it printed when it was pinned.
+rm -rf writes.tmp
+got=$(sh golden/writes.sh 2>&1)
+rm -rf writes.tmp
+
+if [ "$got" = "$(cat golden/writes.out)" ]; then
+    echo "ok      golden/writes.sh"
+else
+    echo "FAILED  golden/writes.sh"
+    failed=1
+fi
+
 "${WOLF:-wolf}" test . || failed=1
 
 exit $failed

@@ -1,0 +1,25 @@
+added line 1: 2026-11-12 14:00-15:30 dentist
+added line 2: 2026-11-13 buy stamps
+cal add: 2026-11-31 is not a date
+exit 2
+cal add: 2026-11-14 needs a title
+exit 2
+cal add: add what? (cal add 2026-11-12 14:00-15:30 dentist)
+exit 2
+added line 4: 2026-11-14 Ada's party
+cal: writes.tmp/events:3: kept, not read: 2026-13-01 is not a date
+Thu 2026-11-12
+    1  14:00-15:30  dentist
+Fri 2026-11-13
+    2  all day      buy stamps
+Sat 2026-11-14
+    4  all day      Ada's party
+removed line 2: 2026-11-13 buy stamps
+cal rm: writes.tmp/events has no line 9
+exit 2
+cal rm: a line number, as cal list shows it (cal rm 7)
+exit 2
+--- writes.tmp/events:
+2026-11-12 14:00-15:30 dentist
+2026-13-01 kept as it is
+2026-11-14 Ada's party
