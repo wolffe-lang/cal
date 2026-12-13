@@ -1,0 +1,62 @@
+//! member: false
+//! Tests for save.lu: lines in and out, the lock, and a whole save.
+
+use std.fs
+
+fn test_split_lines_keeps_what_is_there() {
+    let lines = split_lines("a\nb\r\n\nc")
+    assert(lines.len == 4)
+    assert(lines[0] == "a" && lines[1] == "b\r" && lines[2] == "" && lines[3] == "c")
+    assert(split_lines("").len == 0)
+    assert(split_lines("one\n").len == 1)
+}
+
+fn test_a_save_writes_every_line_back() {
+    let place = Place { dir: "save-test.tmp", shown: "save-test.tmp" }
+    fs.remove_dir_all(place.dir) else |_| {}
+    var why = ""
+    make_place(place, mut why) else |_| {
+        assert(false)
+    }
+    var lines = List[str]()
+    (mut lines).push("2026-11-10 standup")
+    (mut lines).push("# a comment\r")
+    (mut lines).push("")
+    (mut lines).push("2026-13-01 kept as it is")
+    replace_file(place, "events", lines, mut why) else |_| {
+        assert(false)
+    }
+    let text = file_text(place, "events", mut why) else "?"
+    assert(text == "2026-11-10 standup\n# a comment\r\n\n2026-13-01 kept as it is\n")
+    assert(!fs.exists("save-test.tmp/.events.tmp"))
+    fs.remove_dir_all(place.dir) else |_| {}
+}
+
+fn test_a_held_lock_is_busy() {
+    let place = Place { dir: "lock-test.tmp", shown: "lock-test.tmp" }
+    fs.remove_dir_all(place.dir) else |_| {}
+    var why = ""
+    make_place(place, mut why) else |_| {
+        assert(false)
+    }
+    var held = take_lock(place, mut why) else |_| {
+        assert(false)
+        return
+    }
+    var other = fs.open("lock-test.tmp/lock") else |_| {
+        assert(false)
+        return
+    }
+    var busy = false
+    fs.lock(mut other, fs.LOCK_EXCLUSIVE) else |_| {
+        busy = true
+    }
+    assert(busy)
+    fs.close(take held) else |_| {}
+    fs.lock(mut other, fs.LOCK_EXCLUSIVE) else |_| {
+        assert(false)
+    }
+    fs.close(take other) else |_| {}
+    fs.remove_dir_all(place.dir) else |_| {}
+}
+
