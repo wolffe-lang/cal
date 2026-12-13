@@ -1,0 +1,97 @@
+//! member: false
+//! Tests for store.lu and list.lu: reading a line of the events file.
+
+/// The event a line holds; the test fails when it can't be read.
+fn event_of(text: str) -> Event {
+    var why = ""
+    let e = parse_event(text, 1, mut why) else |_| {
+        print("unreadable: {why}")
+        assert(false)
+        return Event {
+            line: 0,
+            first: Date { year: 1, month: 1, day: 1 },
+            last: Date { year: 1, month: 1, day: 1 },
+            start: -1,
+            end: -1,
+            title: "",
+        }
+    }
+    e
+}
+
+/// Why a line can't be read; "" when it can.
+fn why_not(text: str) -> str {
+    var why = ""
+    let e = parse_event(text, 1, mut why) else |_| {
+        return why
+    }
+    ""
+}
+
+fn test_times() {
+    assert((parse_time("00:00") else -1) == 0)
+    assert((parse_time("09:30") else -1) == 570)
+    assert((parse_time("23:59") else -1) == 1439)
+    assert((parse_time("24:00") else -1) == -1)
+    assert((parse_time("9:30") else -1) == -1)
+    assert((parse_time("09:3x") else -1) == -1)
+}
+
+fn test_an_event_with_a_time() {
+    let e = event_of("2026-11-10 14:00-15:30 dentist")
+    assert(e.first.day == 10 && e.last.day == 10)
+    assert(e.start == 840 && e.end == 930)
+    assert(e.title == "dentist")
+}
+
+fn test_a_moment_and_a_day() {
+    let moment = event_of("2026-11-12 09:00 call the garage")
+    assert(moment.start == 540 && moment.end == -1)
+    let day = event_of("2026-11-14 Ada's party")
+    assert(day.start == -1 && day.title == "Ada's party")
+}
+
+fn test_a_run_of_days_and_spacing() {
+    let e = event_of("  2026-12-24..2026-12-26   family  visit  ")
+    assert(e.first.day == 24 && e.last.day == 26)
+    assert(e.title == "family  visit")
+}
+
+fn test_a_title_that_starts_with_a_number() {
+    let e = event_of("2026-11-14 10k run")
+    assert(e.start == -1 && e.title == "10k run")
+}
+
+fn test_lines_that_cannot_be_read_say_why() {
+    assert(why_not("2026-13-01 dentist") == "2026-13-01 is not a date")
+    assert(why_not("dentist") == "\"dentist\" is not a date (YYYY-MM-DD)")
+    assert(why_not("2026-11-11 9:00 standup") == "9:00 is not a time (HH:MM, or HH:MM-HH:MM)")
+    assert(why_not("2026-11-11") == "2026-11-11 needs a title")
+    assert(why_not("2026-11-11 09:00") == "2026-11-11 needs a title")
+    assert(why_not("2026-11-15..2026-11-13 trip") == "2026-11-15..2026-11-13 ends before it starts")
+    let run = why_not("2026-11-13..2026-11-15 09:00 trip")
+    assert(run == "2026-11-13..2026-11-15 is a run of days, which takes no time")
+    assert(why_not("2026-11-14 tab\there") == "the title has a control character in it")
+    assert(why_not("2026-11-14 fine") == "")
+}
+
+fn test_notes() {
+    assert(is_note(""))
+    assert(is_note("   "))
+    assert(is_note("  # a comment"))
+    assert(!is_note("2026-11-14 # not a comment"))
+}
+
+fn test_days_on_the_command_line() {
+    let today = day_number(Date { year: 2026, month: 11, day: 10 })
+    assert((parse_day("today", today) else 0) == today)
+    assert((parse_day("tomorrow", today) else 0) == today + 1)
+    assert((parse_day("2026-11-12", today) else 0) == today + 2)
+    assert((parse_day("2026-11-31", today) else -1) == -1)
+}
+
+fn test_time_text() {
+    assert(time_text(event_of("2026-11-10 09:00-09:30 standup")) == "09:00-09:30")
+    assert(time_text(event_of("2026-11-10 09:00 standup")) == "09:00")
+    assert(time_text(event_of("2026-11-10 standup")) == "all day")
+}
