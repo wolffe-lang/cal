@@ -5,13 +5,17 @@ use std.fs
 
 /// One event: the days it covers (one day when `first` and `last` are the
 /// same), its time in minutes after midnight (`start` -1 for none, `end`
-/// -1 for a moment), its title, and the line of the file it came from.
+/// -1 for a moment), how it repeats (`every` is "", "week", "month" or
+/// "year", until the day number `until`), its title, and the line of the
+/// file it came from.
 struct Event {
 	line: int,
 	first: Date,
 	last: Date,
 	start: int,
 	end: int,
+	every: str,
+	until: int,
 	title: str,
 }
 
@@ -153,6 +157,32 @@ fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
 		at = skip_spaces(b, end)
 	}
 
+    var every = ""
+    var until = NEVER
+    end = word_end(b, at)
+    if text[at..end] == "every" {
+        at = skip_spaces(b, end)
+        end = word_end(b, at)
+        every = text[at..end]
+        if every != "week" && every != "month" && every != "year" {
+            why = "every wants week, month or year, not \"{every}\""
+            return unreadable
+        }
+        at = skip_spaces(b, end)
+        end = word_end(b, at)
+        if text[at..end] == "until" {
+            at = skip_spaces(b, end)
+            end = word_end(b, at)
+            let word = text[at..end]
+            until = day_number(file_date(word, mut why)?)
+            if until < day_number(first) {
+                why = "until {word} is before {first_word}"
+                return unreadable
+            }
+            at = skip_spaces(b, end)
+        }
+    }
+
 	let title = text[at..].trim()
 	if title.len == 0 {
 		why = "{days} needs a title"
@@ -166,7 +196,15 @@ fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
 		}
 	}
 
-	Event { line: line, first: first, last: last, start: start, end: finish, title: title }
+	Event { line: line,
+			 first: first,
+			 last: last,
+			 start: start,
+			 end: finish,
+			 every: every,
+			 until: until,
+			 title: title,
+	}
 }
 
 /// Whether a line of a file holds nothing: blank, or a comment

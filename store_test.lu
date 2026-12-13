@@ -13,6 +13,8 @@ fn event_of(text: str) -> Event {
             last: Date { year: 1, month: 1, day: 1 },
             start: -1,
             end: -1,
+            every: "",
+            until: NEVER,
             title: "",
         }
     }

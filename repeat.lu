@@ -1,0 +1,7 @@
+//! Repeats: an event that happens every week, month or year is a function
+//! from a run of days to the days it starts on.
+
+/// The day after the last day cal knows, 9999-12-31: an `until` that never
+/// comes.
+const NEVER: int = 2932897
+
