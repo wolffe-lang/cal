@@ -63,3 +63,62 @@ fn add_command(words: List[str]) -> int {
     
     0
 }
+
+/// `cal rm LINE`: take line LINE out of the events file, whatever is on
+/// it, and say what it was. Answers the exit status.
+fn rm_command(words: List[str]) -> int {
+    if words.len != 1 || !all_digits(words[0]) {
+        eprint("cal rm: a line number, as cal list shows it (cal rm 7)")
+        return 2
+    }
+    
+    let number = words[0].to_int() else 0
+    
+    let place = store_place() else |_| {
+        eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
+        return 1
+    }
+    
+    var why = ""
+    
+    if !fs.exists(fs.join(place.dir, "events")) {
+        eprint("cal rm: {place.shown}/events has no line {number}")
+        return 2
+    }
+    
+    var lock = take_lock(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    let lines = locked_lines(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    if number < 1 || number > lines.len {
+        eprint("cal rm: {place.shown}/events has no line {number}")
+        return 2
+    }
+    
+    var kept = List[str]()
+    
+    for k in 0..lines.len {
+        if k != number - 1 {
+            (mut kept).push(lines[k])
+        }
+    }
+    
+    replace_file(place, "events", kept, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    
+    fs.close(take lock) else |_| {}
+    print("removed line {number}: {lines[number - 1]}")
+    
+    0
+}
+
+
+    
