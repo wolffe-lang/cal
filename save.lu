@@ -1,6 +1,8 @@
 //! Saving the store: one change at a time, under a lock, and never a
 //! half-written file
 
+use std.fs
+
 /// A file's lines, each as it is in the file without its "\n" (a "\r"
 /// before it stays with its line). A last line with no "\n" is a line too.
 fn split_lines(text: str) -> List[str] {
@@ -8,7 +10,7 @@ fn split_lines(text: str) -> List[str] {
 	var lines = List[str]()
 
 	for k in 0..parts.len {
-		if k == parts.len - 1 && parks[k] == "" {
+		if k == parts.len - 1 && parts[k] == "" {
 			break
 		}
 
@@ -16,4 +18,33 @@ fn split_lines(text: str) -> List[str] {
 	}
 
 	lines
+}
+
+/// Make the store's directory, readable by you alone, unless it is there.
+fn make_place(place: Place, mut why: str) -> () ! {failed} {
+    fs.create_dir_mode(place.dir, 0o700) else |e| match e {
+        exists => {
+            return
+        },
+        not_found => {
+            why = "{place.shown} can't be made: the directory it would be in isn't there"
+            return failed
+        },
+        denied => {
+            why = "{place.shown} can't be made: denied"
+            return failed
+        },
+        invalid => {
+            why = "{place.shown} can't be made"
+            return failed
+        },
+        unsupported => {
+            why = "{place.shown} can't be made"
+            return failed
+        },
+        io => {
+            why = "{place.shown} can't be made"
+            return failed
+        },
+    }
 }
