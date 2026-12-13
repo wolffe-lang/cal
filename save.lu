@@ -1,0 +1,19 @@
+//! Saving the store: one change at a time, under a lock, and never a
+//! half-written file
+
+/// A file's lines, each as it is in the file without its "\n" (a "\r"
+/// before it stays with its line). A last line with no "\n" is a line too.
+fn split_lines(text: str) -> List[str] {
+	let parts = text.split("\n")
+	var lines = List[str]()
+
+	for k in 0..parts.len {
+		if k == parts.len - 1 && parks[k] == "" {
+			break
+		}
+
+		(mut lines).push(parts[k])
+	}
+
+	lines
+}
