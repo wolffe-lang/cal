@@ -89,3 +89,50 @@ fn take_lock(place: Place, mut why: str) -> fs.File ! {busy, failed} {
     busy
 }
 
+/// Put `lines` in place of the file `name`: write them to a temporary file
+/// beside it, put that on the disk, rename it over the old one, and put the
+/// directory on the disk. A crash at any moment leaves the old file or the
+/// new one, never a part of one.
+fn replace_file(place: Place, name: str, lines: List[str], mut why: str) -> () ! {failed} {
+    let path = fs.join(place.dir, name)
+    let temp = fs.join(place.dir, ".{name}.tmp")
+    
+    fs.remove(temp) else |_| {}
+    
+    var f = fs.create_private(temp) else |_| {
+        why = "{place.shown}/.{name}.tmp can't be made"
+        return failed
+    }
+    
+    var bytes = List[byte]()
+    
+    for line in lines {
+        push_text(mut bytes, line)
+        (mut bytes).push(10 as byte)
+    }
+    
+	fs.write_chunk(mut f, bytes) else |_| {
+        why = "{place.shown}/.{name}.tmp can't be written"
+        return failed
+    }
+    
+    fs.sync(mut f) else |_| {
+        why = "{place.shown}/.{name}.tmp can't be put on the disk"
+        return failed
+    }
+    
+    fs.close(take f) else |_| {
+        why = "{place.shown}/.{name}.tmp can't be closed"
+        return failed
+    }
+    
+    fs.move_file(temp, path) else |_| {
+        why = "{place.shown}/{name} can't be replaced"
+        return failed
+    }
+    
+    fs.sync_dir(place.dir) else |_| {
+        why = "{place.shown} can't be put on the disk"
+        return failed
+    }
+ 
