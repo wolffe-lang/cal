@@ -5,3 +5,70 @@
 /// comes.
 const NEVER: int = 2932897
 
+
+/// The day numbers on which `e` starts and is still on some day from
+/// `from` to `to`. An event that doesn't repeat has one start; one that
+/// does starts again every week, month or year until its `until`. A month
+/// or a year that has no such date (the 31st, 29 February) is skipped, as
+/// RFC 5545 §3.3.10 does.
+fn starts_between(e: Event, from: int, to: int) -> List[int] {
+    var starts = List[int]()
+    let first = day_number(e.first)
+    let span = day_number(e.last) - first
+    let stop = if e.until < to then e.until else to
+    
+    if e.every == "" {
+        if first <= to && first + span >= from {
+            (mut starts).push(first)
+        }
+        
+        return starts
+    }
+    if e.every == "week" {
+        var k = 0
+        
+        if from - span > first {
+            k = (from - span - first + 6) / 7
+        }
+        
+        while first + 7 * k <= stop {
+            (mut starts).push(first + 7 * k)
+            k += 1
+        }
+        
+        return starts
+    }
+
+    var year = e.first.year
+    var month = e.first.month
+    
+    while year <= 9999 {
+        if e.first.day <= map_day_month(month, year) {
+            let start = day_number(Date { year: year, month: month, day: e.first.day })
+            if start > stop {
+                break
+            }
+            
+            if start + span >= from {
+                (mut starts).push(start)
+            }
+        }
+        
+        if e.every == "year" {
+            year += 1
+        } else {
+            month += 1
+            if month > 12 {
+                month = 1
+                year += 1
+            }
+        }
+    }
+    
+    starts
+}
+
+/// Whether `e` is on day `n`
+fn is_on(e: Event, n: int) -> bool {
+	starts_between(e, n, n).len > 0
+}
