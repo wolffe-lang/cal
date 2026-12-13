@@ -176,31 +176,36 @@ fn is_note(text: str) -> bool {
 	t.len == 0 || t.starts_with("#")
 }
 
+/// The text of the file `name` in `place`: "" when it isn't there.
+fn file_text(place: Place, name: str, mut why: str) -> str ! {unreadable} {
+	let text = fs.read_text(fs.join(place.dir, name)) else |e| match e {
+		not_found => {
+			return ""
+		},
+		denied => {
+			why = "{place.shown}/{name}: denied"
+			return unreadable
+		},
+		utf8 => {
+			why = "{place.shown}/{name}: not UTF-8 text"
+			return unreadable
+		},
+		io => {
+			why = "{place.shown}/{name}: can't be read"
+			return unreadable
+		},
+	}
+
+	text
+}
+
 /// The events in `place`'s events file. A missing directory or file is an
 /// empty calendar. A line that can't be read stays in the file as it is,
 /// and is reported on standard error. When the file itself can't be read,
 /// `why` says so.
 fn read_events(place: Place, mut why: str) -> List[Event] ! {unreadable} {
-	let path = fs.join(place.dir, "events")
 	var events = List[Event]()
-
-	let text = fs.read_text(path) else |e| match e {
-		not_found => {
-			return events
-		},
-		denied => {
-			why = "{place.shown}/events: denied"
-			return unreadable
-		},
-		utf8 => {
-			why = "{place.shown}/events: not UTF-8 text"
-			return unreadable
-		},
-		io => {
-			why = "{place.shown}/events: can't be read"
-			return unreadable
-		},
-	}
+	let text = file_text(place, "events", mut why)?
 
 	var n = 0
 	for raw in text.lines() {
