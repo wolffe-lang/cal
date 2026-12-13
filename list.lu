@@ -1,0 +1,124 @@
+//! `cal list`: the events of a day, or of a run of days, one line each
+
+use std.list
+
+/// A day on the command line, as its day number: `YYYY-MM-DD`, `today`
+/// or `tomorrow`, with `today` the day number of today
+fn parse_day(word: str, today: int) -> int ! {not_today} {
+	if word == "today" {
+		return today
+	}
+
+	if word == "tomorrow" {
+		return today + 1
+	}
+
+	let d = parse_date(word) else |_| {
+		return not_today
+	}
+
+	day_number(d)
+}
+
+/// An event's time as the list shows it: `09:00-09:30`, `9:00`, or
+/// `all day`
+fn time_text(e: Event) -> str {
+	if e.start < 0 {
+		return "all day"
+	}
+
+	let from = "{e.start / 60:02}:{e.start % 60:02}"
+
+	if e.end < 0 {
+		return from
+	}
+
+	"{from}-{e.end / 60:02}:{e.end % 60:02}"
+}
+
+/// A date as the list heads a day with it: `Tue 2026-11-10`
+fn date_text(d: Date) -> str {
+	let name = day_name(weekday(d.year, d.month, d.day))
+
+	"{name} {d.year:04}-{d.month:02}-{d.day:02}"
+}
+
+/// Whether event `a` starts before event `b` in the day: all-day first
+fn starts_before(a: Event, b: Event) -> bool {
+	a.start < b.start
+}
+
+/// Print the events from day `from` to day `to` (day numbers), a day at a 
+/// time: the date, then each event's line number in the file, its time and
+/// its title, in the order of `events`
+fn print_list(events: List[Event], from: int, to: int) {
+	for n in from..=to {
+		var heading = true
+
+		for e in events {
+			if day_number(e.first) <= n && n <= day_number(e.last) {
+				if heading {
+					print(date_text(date_of(n)))
+					heading = false
+				}
+
+				print("{e.line:>5}  {time_text(e):<11}  {e.title}")
+			}
+		}
+	}
+}
+
+/// `cal list [DATE | DATE..DATE]`, with `words` the words after `list`:
+/// no word is today and the six days after it. Answers the exit status
+fn list_command(words: List[str], today: Date) -> int {
+	var from = day_number(today)
+	var to = from + 6
+
+	if words.len > 1 {
+		eprint("cal list: at most one date or run of dates, not {words.len} words")
+	}
+
+	if words.len == 1 {
+		let word = words[0]
+		var first_word = word
+		var last_word = word
+		let dots = word.find("..") else -1
+
+		if dots >= 0 {
+			first_word = word[..dots]
+			last_word = word[dots + 2..]
+		}
+
+		from = parse_day(first_word, day_number(today)) else |_| {
+			eprint("cal list: \"{first_word}\" is not a date (YYYY-MM-DD, today or tomorrow)")
+			return 2
+		}
+
+		to = parse_day(last_word, day_number(today)) else |_| {
+			eprint("cal list: \"{last_word}\" is not a date (YYYY-MM-DD, today or tomorrow)")
+			return 2
+		}
+
+		if to < from {
+			eprint("cal list: {word} ends before it starts")
+			return 2
+		}
+	}
+
+	let place = store_place() else |_| {
+		eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
+		return 1
+	}
+
+	var why = ""
+
+	var events = read_events(place, mut why) else |_| {
+		eprint("cal: {why}")
+		return 1
+	}
+
+	list.sort_by(mut events, starts_before)
+	print_list(events, from, to)
+
+	0
+}
