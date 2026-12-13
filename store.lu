@@ -134,7 +134,7 @@ fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
 		}
 
 		start = parse_time(times[0]) else |_| {
-			why = "{word} is not a time, (HH:MM, or HH:MM-HH:MM)"
+			why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
 			return unreadable
 		}
 
@@ -180,7 +180,7 @@ fn is_note(text: str) -> bool {
 /// empty calendar. A line that can't be read stays in the file as it is,
 /// and is reported on standard error. When the file itself can't be read,
 /// `why` says so.
-fn read_events(placec: Place, mut why: str) -> List[Event] ! {unreadable} {
+fn read_events(place: Place, mut why: str) -> List[Event] ! {unreadable} {
 	let path = fs.join(place.dir, "events")
 	var events = List[Event]()
 

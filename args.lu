@@ -20,6 +20,8 @@ fn usage_text() -> str {
 	usage: cal [-M | -S] [-h] [-d DATE] [-m MONTH] [-n COUNT] [[MONTH] YEAR]
 		   cal [-M | -S] [-h] [-d DATE] -y [YEAR]
 		   cal [-M | -S] [-h] [-d DATE] -yc
+		   cal list [DATE | DATE..DATE]
+		   cal help
 	  -m, --month MONTH		the month to show: 1 to 12, or a name (march, mar)
 	  -n, --months COUNT	how many months, from the month shown
 	  -y, --year			January to December of YEAR, or of this year
@@ -28,6 +30,9 @@ fn usage_text() -> str {
 	  -M, --monday			weeks start on Monday (also CAL_WEEK_START=monday)
 	  -S, --sunday			weeks start on Sunday
 	  -h, --no-highlight	reverse nothing, even on a terminal
+	cal list shows the events from DATE to DATE (YYYY-MM-DD, today or 
+	tomorrow), or of DATE, or of today and the six days after it. They are 
+	kept in $CAL_DIR/events, or ~/.cal/events when CAL_DIR is not set.
 	"""
 }
 
