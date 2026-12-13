@@ -119,6 +119,3 @@ fn rm_command(words: List[str]) -> int {
     
     0
 }
-
-
-    
