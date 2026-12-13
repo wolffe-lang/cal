@@ -21,6 +21,8 @@ fn usage_text() -> str {
 		   cal [-M | -S] [-h] [-d DATE] -y [YEAR]
 		   cal [-M | -S] [-h] [-d DATE] -yc
 		   cal list [DATE | DATE..DATE]
+		   cal add EVENT...
+		   cal rm LINE
 		   cal help
 	  -m, --month MONTH		the month to show: 1 to 12, or a name (march, mar)
 	  -n, --months COUNT	how many months, from the month shown
@@ -33,6 +35,9 @@ fn usage_text() -> str {
 	cal list shows the events from DATE to DATE (YYYY-MM-DD, today or 
 	tomorrow), or of DATE, or of today and the six days after it. They are 
 	kept in $CAL_DIR/events, or ~/.cal/events when CAL_DIR is not set.
+	cal add puts an event at the end of that file, written as a line of it:
+	cal add 2026-11-12 14:00-15:30 dentist. cal rm takes out the line with
+	the number cal list shows.
 	"""
 }
 
