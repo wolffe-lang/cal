@@ -1,0 +1,16 @@
+# ~/.cal/events: one event a line. Edit freely; cal keeps lines it can't read.
+2026-11-10 09:00-09:30 standup
+2026-11-10 14:00-15:30 dentist
+2026-11-12 09:00 call the garage about the brakes and the winter tyres
+2026-11-14 Ada's party
+2026-11-20 22:00-01:00 night train to Vienna
+2026-12-24..2026-12-26 family visit
+1990-03-07 every year Mum's birthday
+2026-11-02 18:00-19:30 every week until 2026-12-14 night class
+
+# lines cal can't read, kept as they are:
+2026-13-01 dentist again
+2026-11-11 9:00 standup
+2026-11-11
+2026-11-15..2026-11-13 trip
+2026-11-13..2026-11-15 09:00 trip

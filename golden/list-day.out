@@ -1,0 +1,7 @@
+cal: golden/store/events:12: kept, not read: 2026-13-01 is not a date
+cal: golden/store/events:13: kept, not read: 9:00 is not a time (HH:MM, or HH:MM-HH:MM)
+cal: golden/store/events:14: kept, not read: 2026-11-11 needs a title
+cal: golden/store/events:15: kept, not read: 2026-11-15..2026-11-13 ends before it starts
+cal: golden/store/events:16: kept, not read: 2026-11-13..2026-11-15 is a run of days, which takes no time
+Fri 2026-12-25
+    7  all day      family visit

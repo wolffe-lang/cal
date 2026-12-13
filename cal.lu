@@ -35,8 +35,19 @@ fn main() -> int {
     }
 
     let today = Date { year: now.year, month: now.month, day: now.day }
+
+    let args = env.args()
+    if args.len > 0 && args[0] == "list" {
+    	return list_command(args[1..], today)
+    }
+
+    if args.len > 0 && args[0] == "help" {
+    	print_raw(usage_text())
+    	return 0
+    }
+    
     var why = ""
-    let cmd = parse_args(env.args(), today, week_start(), mut why) else |_| {
+    let cmd = parse_args(args, today, week_start(), mut why) else |_| {
     	eprint("cal: {why}")
     	return 2
     }
