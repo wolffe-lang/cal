@@ -107,3 +107,22 @@ pub fn wait(deadline_ms: int) -> int ! {failed} {
     if woke.ready == 0 then INPUT else TIMEOUT
 }
 
+/// The bytes waiting on the terminal (at most 256): one key, or several
+/// typed fast, or an escape sequence. None means the input has ended.
+pub fn read() -> List[byte] ! {ended} {
+    var input = fs.stdin()
+    let b = fs.read_chunk(mut input, 256) else |_| {
+        return ended
+    }
+
+    b
+}
+
+/// The window's size, rows and columns; 24 by 80 when the terminal
+/// doesn't know it.
+pub fn size() -> (int, int) {
+    let s = term.size(fs.stdout()) else |_| {
+        return (24, 80)
+    }
+    if s.rows > 0 && s.columns > 0 then (s.rows, s.columns) else (24, 80)
+}
