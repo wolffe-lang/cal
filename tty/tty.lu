@@ -1,0 +1,79 @@
+//! tty: the terminal. The only code in cal that changes it, waits on it,
+//! reads it or draws on it.
+
+use std.fs
+use std.signal
+use std.term
+
+/// What `wait` saw: something to read, a key or more.
+pub const INPUT: int = 0
+
+/// What `wait` saw: the window changed size.
+pub const RESIZED: int = 1
+
+/// What `wait` saw: a signal that says stop (Ctrl-C, a kill, a hang-up).
+pub const STOP: int = 2
+
+/// What `wait` saw: nothing, before the deadline.
+pub const TIMEOUT: int = -1
+
+/// The signals that end the screen: Ctrl-C, a polite kill, a hang-up, Ctrl-\.
+fn stop_signals() -> int {
+    signal.interrupt() + signal.terminate() + signal.reload() + signal.quit()
+}
+
+/// The bytes that leave the alternate screen and show the cursor again.
+fn leave_bytes() -> List[byte] {
+    var b = List[byte]()
+    for c in "\x1b[0m\x1b[?25h\x1b[?1049l".bytes() {
+        (mut b).push(c)
+    }
+    b
+}
+
+/// Claim the terminal: register its restore first, so that every way out
+/// puts it back; then listen for the signals, set raw mode, and enter
+/// the alternate screen with the cursor hidden. Answers the mode to give
+/// back.
+pub fn claim() -> term.Mode ! {failed} {
+    let saved = term.mode(fs.stdin()) else |_| {
+        return failed
+    }
+    term.restore_at_exit(fs.stdin(), saved, leave_bytes()) else |_| {
+        return failed
+    }
+    signal.listen(stop_signals() + signal.resize()) else |_| {
+        return failed
+    }
+    term.set_mode(fs.stdin(), term.raw_bytes(saved)) else |_| {
+        return failed
+    }
+    write_text("\x1b[?1049h\x1b[?25l\x1b[2J") else |_| {
+        return failed
+    }
+    saved
+}
+
+/// Give the terminal back as `claim` found it.
+pub fn give_back(saved: term.Mode) {
+    var out = fs.stdout()
+    fs.write_chunk(mut out, leave_bytes()) else |_| {}
+    term.set_mode(fs.stdin(), saved) else |_| {}
+}
+
+/// Write bytes to the terminal, in one write.
+pub fn write(b: List[byte]) -> () ! {failed} {
+    var out = fs.stdout()
+    fs.write_chunk(mut out, b) else |_| {
+        return failed
+    }
+}
+
+/// Write text to the terminal.
+pub fn write_text(text: str) -> () ! {failed} {
+    var b = List[byte]()
+    for c in text.bytes() {
+        (mut b).push(c)
+    }
+    write(b)?
+}
