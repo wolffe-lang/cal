@@ -3,6 +3,10 @@ cal: golden/store/events:13: kept, not read: 9:00 is not a time (HH:MM, or HH:MM
 cal: golden/store/events:14: kept, not read: 2026-11-11 needs a title
 cal: golden/store/events:15: kept, not read: 2026-11-15..2026-11-13 ends before it starts
 cal: golden/store/events:16: kept, not read: 2026-11-13..2026-11-15 is a run of days, which takes no time
+cal: golden/store/events:19: kept, not read: every wants week, month or year, not "fortnight"
+cal: golden/store/events:20: kept, not read: until 2026-11-01 is before 2026-11-10
+Mon 2026-11-09
+    9  18:00-19:30  night class
 Tue 2026-11-10
     2  09:00-09:30  standup
     3  14:00-15:30  dentist

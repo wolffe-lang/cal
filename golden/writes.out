@@ -23,3 +23,22 @@ exit 2
 2026-11-12 14:00-15:30 dentist
 2026-13-01 kept as it is
 2026-11-14 Ada's party
+added line 1: [ ] buy stamps
+added line 2: [ ] 2026-11-15 renew passport
+added line 3: [ ] 2026-11-20 call the bank
+cal todo add: add what? (cal todo add tomorrow renew passport)
+exit 2
+done line 3: [x] 2026-11-20 call the bank
+cal todo done: line 3 is done already
+exit 2
+undo line 3: [ ] 2026-11-20 call the bank
+removed line 1: [ ] buy stamps
+cal todo done: writes.tmp/todos has no line 7
+exit 2
+cal todo: add, done, undo or rm, not "frob"
+exit 2
+    1  [ ] 2026-11-15  renew passport
+    2  [ ] 2026-11-20  call the bank
+--- writes.tmp/todos:
+[ ] 2026-11-15 renew passport
+[ ] 2026-11-20 call the bank
