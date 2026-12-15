@@ -28,6 +28,7 @@ fn leave_bytes() -> List[byte] {
     for c in "\x1b[0m\x1b[?25h\x1b[?1049l".bytes() {
         (mut b).push(c)
     }
+
     b
 }
 
@@ -39,18 +40,23 @@ pub fn claim() -> term.Mode ! {failed} {
     let saved = term.mode(fs.stdin()) else |_| {
         return failed
     }
+
     term.restore_at_exit(fs.stdin(), saved, leave_bytes()) else |_| {
         return failed
     }
+
     signal.listen(stop_signals() + signal.resize()) else |_| {
         return failed
     }
+
     term.set_mode(fs.stdin(), term.raw_bytes(saved)) else |_| {
         return failed
     }
+
     write_text("\x1b[?1049h\x1b[?25l\x1b[2J") else |_| {
         return failed
     }
+
     saved
 }
 
@@ -75,5 +81,29 @@ pub fn write_text(text: str) -> () ! {failed} {
     for c in text.bytes() {
         (mut b).push(c)
     }
+
     write(b)?
 }
+
+/// Wait until there is a key to read, the window changes size, a signal
+/// says stop, or `deadline_ms` passes (-1: never). Answers INPUT, RESIZED,
+/// STOP or TIMEOUT.
+pub fn wait(deadline_ms: int) -> int ! {failed} {
+    var files = List[fs.File]()
+    (mut files).push(fs.stdin())
+
+    let woke = signal.wait_fds(files, stop_signals() + signal.resize(), deadline_ms) else |_| {
+        return failed
+    }
+
+    if woke.meaning == signal.resize() {
+        return RESIZED
+    }
+
+    if woke.meaning != 0 {
+        return STOP
+    }
+
+    if woke.ready == 0 then INPUT else TIMEOUT
+}
+
