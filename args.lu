@@ -23,6 +23,7 @@ fn usage_text() -> str {
 		   cal list [DATE | DATE..DATE]
 		   cal add EVENT...
 		   cal rm LINE
+		   cal todo [add [DATE] TITLE... | done LINE | undo LINE | rm LINE]
 		   cal help
 	  -m, --month MONTH		the month to show: 1 to 12, or a name (march, mar)
 	  -n, --months COUNT	how many months, from the month shown
@@ -37,7 +38,11 @@ fn usage_text() -> str {
 	kept in $CAL_DIR/events, or ~/.cal/events when CAL_DIR is not set.
 	cal add puts an event at the end of that file, written as a line of it:
 	cal add 2026-11-12 14:00-15:30 dentist. cal rm takes out the line with
-	the number cal list shows.
+	the number cal list shows. An event can repeat: 2026-11-02 18:00 every week
+	until 2026-12-14 night class (every week, month or year).
+	cal todo lists the todos in $CAL_DIR/todos; cal todo add puts one at the
+	end, with a due DATE if it starts with one, and done, undo and rm take
+	the number cal todo shows.
 	"""
 }
 

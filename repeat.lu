@@ -72,3 +72,48 @@ fn starts_between(e: Event, from: int, to: int) -> List[int] {
 fn is_on(e: Event, n: int) -> bool {
 	starts_between(e, n, n).len > 0
 }
+
+/// Which days of a month have an event: `busy[d]` for day `d`, 1 to 31.
+fn busy_days(events: List[Event], year: int, month: int) -> List[bool] {
+    var busy = List[bool]()
+    
+    for d in 0..32 {
+        (mut busy).push(false)
+    }
+    
+    let first = day_number(Date { year: year, month: month, day: 1 })
+    let last = first + map_day_month(month, year) - 1
+    
+    for e in events {
+        let span = day_number(e.last) - day_number(e.first)
+        
+        for start in starts_between(e, first, last) {
+            for n in start..=start + span {
+                if n >= first && n <= last {
+                    busy[n - first + 1] = true
+                }
+            }
+        }
+    }
+    
+    busy
+}
+
+/// The events of the store, for marking the months: none when there is no
+/// store, and a line on standard error when it can't be read.
+fn calendar_events() -> List[Event] {
+    var events = List[Event]()
+    
+    let place = store_place() else |_| {
+        return events
+    }
+    
+    var why = ""
+    
+    let read = read_events(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return events
+    }
+    
+    read
+}

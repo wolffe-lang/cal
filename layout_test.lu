@@ -16,21 +16,21 @@ fn test_across_for_named_widths() {
 }
 
 fn test_a_block_is_as_tall_as_its_weeks() {
-	assert(month_block(2026, 2, "February", 0, 0).height == 6)
-	assert(month_block(2026, 11, "November", 0, 0).height == 7)
-	assert(month_block(2026, 8, "August", 0, 0).height == 8)
+	assert(month_block(2026, 2, "February", 0, 0, List[bool]()).height == 6)
+	assert(month_block(2026, 11, "November", 0, 0, List[bool]()).height == 7)
+	assert(month_block(2026, 8, "August", 0, 0, List[bool]()).height == 8)
 }
 
 fn test_every_block_is_a_block_wide() {
     for m in 1..=12 {
-        assert(month_block(2026, m, "September 2026", 0, 1).width == BLOCK)
+        assert(month_block(2026, m, "September 2026", 0, 1, List[bool]()).width == BLOCK)
     }
 }
 
 fn test_layout_fits_the_width() {
     var blocks = List[Grid]()
     for m in 1..=12 {
-        (mut blocks).push(month_block(2026, m, month_name(m), 0, 0))
+        (mut blocks).push(month_block(2026, m, month_name(m), 0, 0, List[bool]()))
     }
     for width in [22, 42, 80, 132, 250] {
     	assert(layout(blocks, across_for(12, width), 0).width <= width)
@@ -40,7 +40,7 @@ fn test_layout_fits_the_width() {
 fn test_rows_of_blocks_are_one_blank_line_apart() {
     var blocks = List[Grid]()
     for m in 1..=2 {
-        (mut blocks).push(month_block(2026, m, month_name(m), 0, 0))
+        (mut blocks).push(month_block(2026, m, month_name(m), 0, 0, List[bool]()))
     }
     let page = layout(blocks, 1, 0)
     assert(page.height == 7 + 1 + 6)
@@ -50,8 +50,8 @@ fn test_rows_of_blocks_are_one_blank_line_apart() {
 
 fn test_a_mark_takes_no_column() {
 	var blocks = List[Grid]()
-	(mut blocks).push(month_block(2026, 11, "November 2026", 30, 0))
-	(mut blocks).push(month_block(2026, 12, "Devember 2026", 0, 0))
+	(mut blocks).push(month_block(2026, 11, "November 2026", 30, 0, List[bool]()))
+	(mut blocks).push(month_block(2026, 12, "Devember 2026", 0, 0, List[bool]()))
 
 	let page = layout(blocks, 2, 0)
 	let marked = str_from_utf8(grid_bytes(page, true)) else ""
@@ -65,4 +65,17 @@ fn test_capitalized() {
 	assert(capitalized("november") == "November")
 	assert(capitalized("may") == "May")
 	assert(capitalized("") == "")
+}
+
+fn test_event_days_are_underlined() {
+    var busy = List[bool]()
+    for d in 0..32 {
+        (mut busy).push(d == 12 || d == 30)
+    }
+    let g = month_block(2026, 11, "November 2026", 30, 0, busy)
+    let text = str_from_utf8(grid_bytes(g, true)) else ""
+    assert(text.contains("\x1b[4m12\x1b[0m"))
+    assert(text.contains("\x1b[7m\x1b[4m30\x1b[0m"))
+    let plain = str_from_utf8(grid_bytes(g, false)) else ""
+    assert(text.replace("\x1b[7m", "").replace("\x1b[4m", "").replace("\x1b[0m", "") == plain)
 }

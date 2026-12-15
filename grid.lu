@@ -7,6 +7,8 @@ const PLAIN: int = 0
 
 const REVERSE: int = 1
 
+const UNDERLINE: int = 2
+
 /// One column of one line.
 struct Cell {
 	ch: char,
@@ -82,6 +84,20 @@ fn is_blank(g: Grid, i: int) -> bool  {
 	g.cells[i].ch == ' ' && g.cells[i].attr == PLAIN
 }
 
+/// The escapes that switch from attribute `was` to `now`: everything off,
+/// then reverse and underline on as `now` has them.
+fn switch_text(was: int, now: int) -> str {
+    var text = if was == PLAIN then "" else "\x1b[0m"
+    if now == REVERSE || now == REVERSE + UNDERLINE {
+        text += "\x1b[7m"
+    }
+    if now == UNDERLINE || now == REVERSE + UNDERLINE {
+        text += "\x1b[4m"
+    }
+    text
+}
+
+
 /// The grid as bytes to write: each line without its trailing blanks, and
 /// a newline. With `marks`, an attribute is switched on where it starts
 /// and off wherer it stops; without, the characters alone.
@@ -98,8 +114,8 @@ fn grid_bytes(g: Grid, marks: bool) -> List[byte] {
 		for c in 0..end {
 			let i = r * g.width + c
 			if marks && g.cells[i].attr != attr {
+				push_text(mut out, switch_text(attr, g.cells[i].attr))
 				attr = g.cells[i].attr
-				push_text(mut out, if attr == REVERSE then "\x1b[7m" else "\x1b[0m")
 			}
 
 			push_char(mut out, g.cells[i].ch)

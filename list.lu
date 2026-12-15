@@ -56,7 +56,7 @@ fn print_list(events: List[Event], from: int, to: int) {
 		var heading = true
 
 		for e in events {
-			if day_number(e.first) <= n && n <= day_number(e.last) {
+			if is_on(e, n) {
 				if heading {
 					print(date_text(date_of(n)))
 					heading = false

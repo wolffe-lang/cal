@@ -1,0 +1,43 @@
+//! member: false
+//! Tests for todo.lu: reading a line of the todos file.
+
+/// Why a line can't be read as a todo; "" when it can.
+fn todo_why(text: str) -> str {
+    var why = ""
+    let t = parse_todo(text, 1, mut why) else |_| {
+        return why
+    }
+    ""
+}
+
+fn test_todos() {
+    var why = ""
+    let open = parse_todo("[ ] buy stamps", 1, mut why) else |_| {
+        assert(false)
+        return
+    }
+    assert(!open.done && open.due == -1 && open.title == "buy stamps")
+    let due = parse_todo("[x] 2026-11-09 call the bank", 3, mut why) else |_| {
+        assert(false)
+        return
+    }
+    assert(due.done && due.due == day_number(Date { year: 2026, month: 11, day: 9 }))
+    assert(due.title == "call the bank")
+    assert(todo_text(due) == "    3  [x] 2026-11-09  call the bank")
+    assert(todo_text(open) == "    1  [ ]             buy stamps")
+}
+fn test_todos_that_cannot_be_read() {
+    assert(todo_why("[] buy stamps") == "a todo starts with [ ] or [x] and a space")
+    assert(todo_why("[ ]") == "a todo starts with [ ] or [x] and a space")
+    assert(todo_why("[ ] 2026-11-31 renew") == "2026-11-31 is not a date")
+    assert(todo_why("[ ] 2026-11-15") == "the todo needs a title")
+    assert(todo_why("[ ] 2026-11-15 renew") == "")
+    assert(todo_why("[ ] 10k run") == "")
+}
+
+fn test_line_numbers() {
+    assert(line_number(["3"]) == 3)
+    assert(line_number(["x"]) == 0)
+    assert(line_number(["3", "4"]) == 0)
+    assert(line_number(List[str]()) == 0)
+}

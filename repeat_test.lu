@@ -1,0 +1,92 @@
+//! member: false
+//! Tests for repeat.lu: the days a repeating event is on.
+
+/// The event a line holds; the test fails when it can't be read.
+fn repeat_of(text: str) -> Event {
+    var why = ""
+    let e = parse_event(text, 1, mut why) else |_| {
+        print("unreadable: {why}")
+        assert(false)
+        return Event {
+            line: 0,
+            first: Date { year: 1, month: 1, day: 1 },
+            last: Date { year: 1, month: 1, day: 1 },
+            start: -1,
+            end: -1,
+            every: "",
+            until: NEVER,
+            title: "",
+        }
+    }
+    e
+}
+
+/// The day number of a date written as numbers.
+fn day(y: int, m: int, d: int) -> int {
+    day_number(Date { year: y, month: m, day: d })
+}
+
+fn test_reading_a_repeat() {
+    let e = repeat_of("2026-11-02 18:00-19:30 every week until 2026-12-14 night class")
+    assert(e.every == "week" && e.until == day(2026, 12, 14))
+    assert(e.start == 1080 && e.title == "night class")
+    let y = repeat_of("1990-03-07 every year Mum's birthday")
+    assert(y.every == "year" && y.until == NEVER && y.title == "Mum's birthday")
+}
+
+fn test_weekly_until_is_inclusive() {
+    let e = repeat_of("2026-11-02 every week until 2026-12-14 night class")
+    let starts = starts_between(e, day(2026, 11, 1), day(2026, 12, 31))
+    assert(starts.len == 7)
+    assert(starts[0] == day(2026, 11, 2) && starts[6] == day(2026, 12, 14))
+    assert(!is_on(e, day(2026, 12, 21)))
+    assert(!is_on(e, day(2026, 10, 26)))
+}
+
+fn test_monthly_on_the_31st_skips_short_months() {
+    let e = repeat_of("2026-01-31 every month pay the rent")
+    let starts = starts_between(e, day(2026, 1, 1), day(2026, 12, 31))
+    assert(starts.len == 7)
+    assert(is_on(e, day(2026, 3, 31)) && !is_on(e, day(2026, 4, 30)) && !is_on(e, day(2026, 2, 28)))
+}
+
+fn test_yearly_on_29_february_only_in_leap_years() {
+    let e = repeat_of("2024-02-29 every year leap day")
+    assert(is_on(e, day(2028, 2, 29)))
+    assert(!is_on(e, day(2027, 2, 28)) && !is_on(e, day(2027, 3, 1)))
+    assert(starts_between(e, day(2024, 1, 1), day(2032, 12, 31)).len == 3)
+}
+
+fn test_a_run_of_days_repeats_whole() {
+    let e = repeat_of("2026-12-31..2027-01-01 every year new year")
+    assert(is_on(e, day(2027, 12, 31)) && is_on(e, day(2028, 1, 1)))
+    assert(!is_on(e, day(2027, 12, 30)))
+}
+
+fn test_repeats_that_cannot_be_read() {
+    var why = ""
+    let a = parse_event("2026-11-10 every fortnight tea", 1, mut why) else |_| {
+        assert(why == "every wants week, month or year, not \"fortnight\"")
+        return
+    }
+    assert(false)
+}
+
+fn test_until_before_the_first_day() {
+    var why = ""
+    let a = parse_event("2026-11-10 every week until 2026-11-01 class", 1, mut why) else |_| {
+        assert(why == "until 2026-11-01 is before 2026-11-10")
+        return
+    }
+    assert(false)
+}
+
+fn test_busy_days() {
+    var events = List[Event]()
+    (mut events).push(repeat_of("2026-11-02 every week until 2026-11-16 class"))
+    (mut events).push(repeat_of("2026-11-29..2026-12-02 trip"))
+    let busy = busy_days(events, 2026, 11)
+    assert(busy.len == 32)
+    assert(busy[2] && busy[9] && busy[16] && !busy[23])
+    assert(busy[29] && busy[30] && !busy[28])
+}

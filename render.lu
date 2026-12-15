@@ -23,9 +23,15 @@ fn output_width() -> int {
 }
 
 /// Print the months `cmd` asks for, as many side by side as the width
-/// allows, in one write. Today is reversed in its own month when `marks`
-/// is on.
+/// allows, in one write. When `marks` is on, today is reversed in its own
+/// month and the days with events are underlined
 fn print_months(cmd: Command, marks: bool) -> () ! {unwritten} {
+	var events = List[Event]()
+
+	if marks {
+		events = calendar_events()
+	}
+
 	var blocks = List[Grid]()
 
 	for k in 0..cmd.count {
@@ -35,8 +41,9 @@ fn print_months(cmd: Command, marks: bool) -> () ! {unwritten} {
 		let title = if cmd.whole_year then name else "{name} {year}"
 		let shown_today = year == cmd.today.year && month == cmd.today.month
 		let mark = if shown_today then cmd.today.day else 0
+		let busy = busy_days(events, year, month)
 
-		(mut blocks).push(month_block(year, month, title, mark, cmd.first))
+		(mut blocks).push(month_block(year, month, title, mark, cmd.first, busy))			
 	}
 
 	let across = across_for(blocks.len, output_width())

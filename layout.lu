@@ -17,9 +17,9 @@ fn capitalized(word: str) -> str {
 
 /// One month as a grid BLOCK columns wide: the title centered, the weekday
 /// names, and a line for each week that has a day in it. The day `mark`
-/// (0 for none) is reversed, and `first` is the weekday of the first
-/// column.
-fn month_block(year: int, month: int, title: str, mark: int, first: int) -> Grid {
+/// (0 for none) is reversed, a day `d` with `busy[d]` true is underlined,
+/// and `first` is the weekday of the first column
+fn month_block(year: int, month: int, title: str, mark: int, first: int, busy: List[bool]) -> Grid {
 	let cells = month_cells(year, month, first)
 
 	var weeks = 1
@@ -35,7 +35,12 @@ fn month_block(year: int, month: int, title: str, mark: int, first: int) -> Grid
 	for k in 0..weeks * 7 {
 		let d = cells[k]
 		if d != 0 {
-			let attr = if d == mark then REVERSE else PLAIN
+			var attr = if d == mark then REVERSE else PLAIN
+
+			if d < busy.len && busy[d] {
+				attr += UNDERLINE
+			}
+
 			put_text(mut g, 2 + k / 7, k % 7 * 3, "{d:>2}", attr)
 		}
 	}
