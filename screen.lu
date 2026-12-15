@@ -1,0 +1,43 @@
+//! `cal -i`: the calendar on the whole screen.
+
+use tty
+
+/// The grid as the bytes that draw it on the screen: each line moved to
+/// with the cursor, written with its attributes, and cleared to its end.
+fn screen_bytes(g: Grid) -> List[byte] {
+    var out = List[byte]()
+    
+    for r in 0..g.height {
+        push_text(mut out, "\x1b[{r + 1};1H")
+        var attr = PLAIN
+        
+        for c in 0..g.width {
+            let i = r * g.width + c
+            
+            if g.cells[i].attr != attr {
+                push_text(mut out, switch_text(attr, g.cells[i].attr))
+                attr = g.cells[i].attr
+            }
+            
+            push_char(mut out, g.cells[i].ch)
+        }
+        
+        push_text(mut out, "\x1b[0m\x1b[K")
+    }
+
+    out
+}
+
+/// The screen for `today`: the month, and how to leave.
+fn draw(today: Date, first: int) -> Grid {
+    let (rows, columns) = tty.size()
+    var page = blank_grid(columns, rows)
+
+    let title = "{capitalized(month_name(today.month))} {today.year}"
+    let block = month_block(today.year, today.month, title, today.day, first, List[bool]())
+
+    place(mut page, block, 1, 2)
+    put_text(mut page, rows - 1, 0, "q quits", PLAIN)
+
+    page
+}
