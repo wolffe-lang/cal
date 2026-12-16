@@ -69,6 +69,10 @@ fn main() -> int {
     	return 0
     }
 
+    if cmd.interactive {
+    	return screen_command(cmd.today, cmd.first)
+    }
+
     print_months(cmd, marks_wanted(cmd.highlight)) else |_| {
     	eprint("cal: can't write to standard output")
     	return 1
