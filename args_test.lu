@@ -21,7 +21,8 @@ fn accepted(words: List[str]) -> Command {
 			whole_year: false,
 			first: 0, 
 			highlight: true,
-			help: false
+			help: false,
+			interactive: false,
 		}
 	}
 

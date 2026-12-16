@@ -11,7 +11,8 @@ struct Command {
 	whole_year: bool,
 	first: int,
 	highlight: bool,
-	help: bool
+	help: bool,
+	interactive: bool,
 }
 
 /// what `cal --help` prints.
@@ -102,6 +103,7 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 	var centered = false
 	var highlight = true
 	var help = false
+	var interactive = false
 	var words = List[str]()
 
 	var i = 0
@@ -166,6 +168,9 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 		} else if arg == "-h" || arg == "--no-highlight" {
 			highlight = false
 			i += 1
+		} else if arg == "-i" || arg == "interactive" {
+			interactive = true
+			i += 1	
 		} else if arg == "--help" {
 			help = true
 			i += 1
@@ -195,6 +200,11 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 
 	if year_flag && count != 0 {
 		why = "-y shows a whole year, so -n has nothing to choose"
+		return refused
+	}
+
+	if interactive && (year_flag || centered || month != 0 || count != 0 || words.len > 0) {
+		why = "-i shows its own months, so it takes no month, count or year"
 		return refused
 	}
 
@@ -265,6 +275,7 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 		whole_year: whole_year,
 		first: first,
 		highlight: highlight,
-		help: help
+		help: help,
+		interactive: interactive,
 	}
 }
