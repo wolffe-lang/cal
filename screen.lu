@@ -1,5 +1,6 @@
 //! `cal -i`: the calendar on the whole screen.
 
+use std.env
 use tty
 
 /// The grid as the bytes that draw it on the screen: each line moved to
@@ -40,4 +41,58 @@ fn draw(today: Date, first: int) -> Grid {
     put_text(mut page, rows - 1, 0, "q quits", PLAIN)
 
     page
+}
+
+/// `cal -i`: take the terminal, show the month, and give the terminal back
+/// on `q`, Ctrl-C or any other way out. Answers the exit status.
+fn screen_command(today: Date, first: int) -> int {
+    if !(os_isatty(0) else false) || !(os_isatty(1) else false) {
+        eprint("cal -i: standard input and output must be a terminal")
+        return 1
+    }
+
+    let term_name = env.get("TERM") else ""
+    if term_name == "dumb" {
+        eprint("cal -i: TERM is dumb, so the screen can't be drawn")
+        return 1
+    }
+
+    let saved = tty.claim() else |_| {
+        eprint("cal -i: the terminal can't be set up")
+        return 1
+    }
+
+    let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
+
+    var running = true
+    while running {
+        tty.write(screen_bytes(draw(today, first))) else |_| {
+            running = false
+        }
+
+        let woke = tty.wait(-1) else tty.STOP
+        if woke == tty.STOP {
+            running = false
+        } else if woke == tty.INPUT {
+            let keys = tty.read() else List[byte]()
+
+            if keys.len == 0 {
+                running = false
+            }
+
+            for b in keys {
+                if b as int == 113 {
+                    running = false
+                }
+
+                if trap_key && b as int == 33 {
+                    let none = List[int]()
+                    print("{none[0]}")
+                }
+            }
+        }
+    }
+
+    tty.give_back(saved)
+    0
 }
