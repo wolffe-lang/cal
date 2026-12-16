@@ -40,6 +40,20 @@ else
     failed=1
 fi
 
+# golden/screen.sh drives cal -i in a pseudo-terminal with the pty driver
+# that PTYDRIVE names, and golden/screen.out is what it printed.
+if [ -n "$PTYDRIVE" ]; then
+    got=$(sh golden/screen.sh 2>&1)
+    if [ "$got" = "$(cat golden/screen.out)" ]; then
+        echo "ok      golden/screen.sh"
+    else
+        echo "FAILED  golden/screen.sh"
+        failed=1
+    fi
+else
+    echo "skipped golden/screen.sh (set PTYDRIVE to the pty driver)"
+fi
+
 "${WOLF:-wolf}" test . || failed=1
 
 exit $failed
