@@ -1,0 +1,77 @@
+//! keys: the bytes a terminal sends, read as keys. Nothing here touches
+//! the terminal, so every sequence can be tested as plain bytes.
+
+/// One key: `name` is "char" for a character typed (the character in
+/// `text`), "ctrl" for a control key (its letter in `text`), or one of
+/// up, down, left, right, home, end, page_up, page_down, insert, delete,
+/// enter, tab, back_tab, backspace, escape and unknown.
+pub struct Key {
+    name: str,
+    text: str,
+}
+
+fn named(name: str) -> Key {
+    Key { name: name, text: "" }
+}
+
+/// The key a CSI or SS3 sequence's last byte (and, for `~`, its number)
+/// names.
+fn sequence_key(final: int, number: str) -> Key {
+    if final == 65 {
+        return named("up")
+    }
+    
+    if final == 66 {
+        return named("down")
+    }
+    
+    if final == 67 {
+        return named("right")
+    }
+    
+    if final == 68 {
+        return named("left")
+    }
+    
+    if final == 72 {
+        return named("home")
+    }
+    
+    if final == 70 {
+        return named("end")
+    }
+    
+    if final == 90 {
+        return named("back_tab")
+    }
+
+    if final != 126 {
+        return named("unknown")
+    }
+    
+    if number == "1" || number == "7" {
+        return named("home")
+    }
+    
+    if number == "4" || number == "8" {
+        return named("end")
+    }
+    
+    if number == "2" {
+        return named("insert")
+    }
+    
+    if number == "3" {
+        return named("delete")
+    }
+    
+    if number == "5" {
+        return named("page_up")
+    }
+    
+    if number == "6" {
+        return named("page_down")
+    }
+
+    named("unknown")
+}
