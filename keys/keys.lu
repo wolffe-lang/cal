@@ -97,3 +97,72 @@ fn utf8_length(first: int) -> int {
 
     0
 }
+
+/// The first key in `b` from `at`, and where the next one starts. The row
+/// `more` says `b` ends inside something that may go on: an ESC alone, a
+/// sequence without its last byte, part of a character. Wait a moment for
+/// the rest; if none comes, `alone` reads what there is.
+pub fn decode(b: List[byte], at: int) -> (Key, int) ! {more} {
+    let c = b[at] as int
+    if c == 27 {
+        if at + 1 >= b.len {
+            return more
+        }
+        
+        let n = b[at + 1] as int
+        
+        if n != 91 && n != 79 {
+            return (named("escape"), at + 1)
+        }
+        
+        var i = at + 2
+        
+        while i < b.len && (b[i] as int < 64 || b[i] as int > 126) {
+            i += 1
+        }
+        
+        if i >= b.len {
+            return more
+        }
+        
+        let number = str_from_utf8(b[at + 2..i]) else ""
+        return (sequence_key(b[i] as int, number), i + 1)
+    }
+
+    if c == 13 || c == 10 {
+        return (named("enter"), at + 1)
+    }
+    
+    if c == 9 {
+        return (named("tab"), at + 1)
+    }
+    
+    if c == 127 || c == 8 {
+        return (named("backspace"), at + 1)
+    }
+    
+    if c >= 1 && c <= 26 {
+        let lower = "abcdefghijklmnopqrstuvwxyz"
+        return (Key { name: "ctrl", text: lower[c - 1..c] }, at + 1)
+    }
+    
+    if c < 32 {
+        return (named("unknown"), at + 1)
+    }
+    
+    let length = utf8_length(c)
+    
+    if length == 0 {
+        return (named("unknown"), at + 1)
+    }
+    
+    if at + length > b.len {
+        return more
+    }
+    
+    let text = str_from_utf8(b[at..at + length]) else |_| {
+        return (named("unknown"), at + length)
+    }
+    
+    (Key { name: "char", text: text }, at + length)
+}
