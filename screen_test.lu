@@ -1,0 +1,40 @@
+//! member: false
+//! Tests for screen.lu's moves, and shift_months.
+
+use keys
+
+fn day(y: int, m: int, d: int) -> int {
+    day_number(Date { year: y, month: m, day: d })
+}
+
+fn key(name: str, text: str) -> keys.Key {
+    keys.Key { name: name, text: text }
+}
+
+fn test_months_keep_the_day_or_the_last_one() {
+    let feb = shift_months(Date { year: 2026, month: 1, day: 31 }, 1)
+    assert(feb.month == 2 && feb.day == 28)
+    let back = shift_months(Date { year: 2026, month: 3, day: 31 }, -1)
+    assert(back.month == 2 && back.day == 28)
+    let year = shift_months(Date { year: 2028, month: 2, day: 29 }, 12)
+    assert(year.year == 2029 && year.day == 28)
+    let dec = shift_months(Date { year: 2026, month: 1, day: 15 }, -1)
+    assert(dec.year == 2025 && dec.month == 12)
+}
+fn test_moves() {
+    let today = day(2026, 11, 10)
+    assert(moved(today, key("left", ""), today) == today - 1)
+    assert(moved(today, key("char", "l"), today) == today + 1)
+    assert(moved(today, key("up", ""), today) == today - 7)
+    assert(moved(today, key("char", "j"), today) == today + 7)
+    assert(moved(today, key("char", "]"), today) == day(2026, 12, 10))
+    assert(moved(today, key("page_up", ""), today) == day(2026, 10, 10))
+    assert(moved(today, key("char", "}}"), today) == day(2027, 11, 10))
+    assert(moved(day(2030, 1, 1), key("char", "t"), today) == today)
+    assert(moved(today, key("char", "x"), today) == today)
+}
+
+fn test_the_cursor_stays_in_the_calendar() {
+    assert(clamped(day(1, 1, 1) - 1) == day(1, 1, 1))
+    assert(clamped(day(9999, 12, 31) + 7) == day(9999, 12, 31))
+}

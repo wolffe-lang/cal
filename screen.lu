@@ -1,6 +1,7 @@
 //! `cal -i`: the calendar on the whole screen.
 
 use std.env
+use keys
 use tty
 
 /// The grid as the bytes that draw it on the screen: each line moved to
@@ -29,19 +30,86 @@ fn screen_bytes(g: Grid) -> List[byte] {
     out
 }
 
-/// The screen for `today`: the month, and how to leave.
-fn draw(today: Date, first: int) -> Grid {
+/// The screen with the cursor on day `cursor` (a day number): the
+/// cursor's month, its day reversed, and today underlined
+fn draw(cursor: int, today: Date, first: int) -> Grid {
     let (rows, columns) = tty.size()
     var page = blank_grid(columns, rows)
 
-    let title = "{capitalized(month_name(today.month))} {today.year}"
-    let block = month_block(today.year, today.month, title, today.day, first, List[bool]())
+    let c = date_of(cursor)
+    var busy = List[bool]()
+
+    for d in 0..32 {
+    	(mut busy).push(c.year == today.year && c.month == today.month && d == today.day)
+    }
+
+    let title = "{capitalized(month_name(c.month))} {c.year}"
+    let block = month_block(c.year, c.month, title, c.day, first, busy)
 
     place(mut page, block, 1, 2)
-    put_text(mut page, rows - 1, 0, "q quits", PLAIN)
+
+    let bar = "arrows or hjkl move  [ ] month  {{ }} year  t today  q quits"
+    put_text(mut page, rows - 1, 0, bar, PLAIN)
 
     page
 }
+
+/// Where the cursor goes for key `k`: a day, a week, a month or a year
+/// back or forward, or to `today` (day numbers). Any other key leaves it.
+fn moved(cursor: int, k: keys.Key, today: int) -> int {
+    let name = if k.name == "char" then k.text else k.name
+    
+    if name == "left" || name == "h" {
+        return cursor - 1
+    }
+    
+    if name == "right" || name == "l" {
+        return cursor + 1
+    }
+
+    
+    if name == "up" || name == "k" {
+        return cursor - 7
+    }
+
+    
+    if name == "down" || name == "j" {
+        return cursor + 7
+    }
+
+    
+    if name == "[" || name == "page_up" {
+        return day_number(shift_months(date_of(cursor), -1))
+    }
+
+    
+    if name == "]" || name == "page_down" {
+        return day_number(shift_months(date_of(cursor), 1))
+    }
+    
+    if name == "{{" {
+        return day_number(shift_months(date_of(cursor), -12))
+    }
+    
+    if name == "}}" {
+        return day_number(shift_months(date_of(cursor), 12))
+    }
+    
+    if name == "t" {
+        return today
+    }
+    
+    cursor
+}
+
+/// The cursor kept inside the days cal knows, 0001-01-01 to 9999-12-31.
+fn clamped(cursor: int) -> int {
+    let first = day_number(Date { year: 1, month: 1, day: 1 })
+    let last = day_number(Date { year: 9999, month: 12, day: 31 })
+
+    if cursor < first then first else if cursor > last then last else cursor
+}
+
 
 /// `cal -i`: take the terminal, show the month, and give the terminal back
 /// on `q`, Ctrl-C or any other way out. Answers the exit status.
@@ -63,10 +131,12 @@ fn screen_command(today: Date, first: int) -> int {
     }
 
     let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
-
+    let today_number = day_number(today)
+    var cursor = today_number 
+    
     var running = true
     while running {
-        tty.write(screen_bytes(draw(today, first))) else |_| {
+        tty.write(screen_bytes(draw(cursor, today, first))) else |_| {
             running = false
         }
 
@@ -74,21 +144,39 @@ fn screen_command(today: Date, first: int) -> int {
         if woke == tty.STOP {
             running = false
         } else if woke == tty.INPUT {
-            let keys = tty.read() else List[byte]()
-
-            if keys.len == 0 {
+        	var pending = tty.read() else List[byte]()
+        	
+            if pending.len == 0 {
                 running = false
             }
-
-            for b in keys {
-                if b as int == 113 {
+            
+            var at = 0
+            while at < pending.len {
+                let (k, next) = keys.decode(pending, at) else |_| {
+                    let woke_again = tty.wait(25) else tty.TIMEOUT
+                    if woke_again == tty.INPUT {
+                        let rest = tty.read() else List[byte]()
+                        for b in rest {
+                            (mut pending).push(b)
+                        }
+                        
+                        continue
+                    }
+                    
+                    keys.alone(pending, at)
+                }
+                
+                at = next
+                if k.name == "char" && k.text == "q" || k.name == "ctrl" && k.text == "c" {
                     running = false
                 }
-
-                if trap_key && b as int == 33 {
+                
+                if trap_key && k.name == "char" && k.text == "!" {
                     let none = List[int]()
                     print("{none[0]}")
                 }
+                
+                cursor = clamped(moved(cursor, k, today_number))
             }
         }
     }
