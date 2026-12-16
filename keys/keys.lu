@@ -166,3 +166,14 @@ pub fn decode(b: List[byte], at: int) -> (Key, int) ! {more} {
     
     (Key { name: "char", text: text }, at + length)
 }
+
+/// The first key in `b` from `at` when nothing more is coming: an ESC is
+/// the Escape key, and the start of a sequence or a character that never
+/// ended is unknown.
+pub fn alone(b: List[byte], at: int) -> (Key, int) {
+    if b[at] as int == 27 && at + 1 == b.len {
+        return (named("escape"), at + 1)
+    }
+
+    (named("unknown"), b.len)
+}
