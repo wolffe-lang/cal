@@ -182,3 +182,15 @@ fn day_name(w: int) -> str {
 	let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 	names[floor_mod(w, 7)]
 }
+
+/// The date `n` months after `d` (before, for a negative `n`), on the same
+/// day, or on the month's last day when it has fewer: 31 January and one
+/// month is 28 or 29 February.
+fn shift_months(d: Date, n: int) -> Date {
+    let index = d.year * 12 + d.month - 1 + n
+    let year = index / 12
+    let month = index % 12 + 1
+    let last = map_day_month(month, year)
+
+    Date { year: year, month: month, day: if d.day > last then last else d.day }
+}
