@@ -22,7 +22,7 @@ def main():
     if failed:
         print(f"FAIL cal-ci-tier: {', '.join(failed)}")
         return 1
-    print("PASS cal-ci-tier plan linux macos (noninteractive)")
+    print("PASS cal-ci-tier plan linux macos")
     return 0
 
 

@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: test pinned Cal builds and noninteractive behavior on Linux
+      - name: test pinned Cal builds, commands and terminals on Linux
         run: python3 -I ci/check.py --host x86_64-unknown-linux-gnu
   macos:
     needs: plan
@@ -49,10 +49,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: test pinned Cal builds and noninteractive behavior on macOS
+      - name: test pinned Cal builds, commands and terminals on macOS
         run: python3 -I ci/check.py --host aarch64-apple-darwin
   tier:
-    name: full noninteractive verdict
+    name: full baseline verdict
     if: ${{ !cancelled() }}
     needs: [plan, linux, macos]
     runs-on: ubuntu-24.04

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the pinned Cal noninteractive CI baseline in disposable directories."""
+"""Run pinned Cal builds, command goldens and real PTY tests in isolation."""
 import argparse
 from collections import Counter
 from contextlib import contextmanager
@@ -135,8 +135,8 @@ def goldens(exe, source, work, env, tier):
     need(source != work and source.is_relative_to(work), "goldens require a disposable source checkout")
     suite = source / "golden"
     scenarios = sorted(suite.glob("*.args"))
-    need(scenarios and {path.with_suffix(".out") for path in scenarios} | {suite / "writes.out"} == set(suite.glob("*.out")),
-         "golden argument and output census differs")
+    outputs = {path.with_suffix(".out") for path in scenarios} | {suite / "writes.out", suite / "screen.out"}
+    need(scenarios and outputs == set(suite.glob("*.out")), "golden argument and output census differs")
     for scenario in scenarios:
         status, stdout, stderr = golden_result(scenario)
         result = run([exe, *shlex.split(scenario.read_text())], source, golden_environment(scenario, env), 30)
@@ -158,6 +158,17 @@ def writes(exe, source, work, env, tier):
     store = home / "writes.tmp"
     need({p.name for p in store.iterdir()} == {"events", "todos", "lock"}, "unexpected store temporary file or missing payload")
     print(f"PASS cal-writes {tier} exact-transcript and store-files", flush=True)
+
+
+def screen(exe, source, work, env, tier):
+    suite = source / "golden"
+    expected = (suite / "screen.out").read_bytes()
+    result = run([sys.executable, "-I", suite / "screen.py", exe], work, env, 150)
+    fail_output(result, f"terminal scenario ({tier})")
+    output(f"terminal scenario ({tier}) stdout", result.stdout, expected)
+    output(f"terminal scenario ({tier}) stderr", result.stderr, b"")
+    print(result.stdout.decode(), end="", flush=True)
+    print(f"PASS cal-pty {tier} cases={len(expected.splitlines())}", flush=True)
 
 
 def units(wolf, source, env):
@@ -198,6 +209,10 @@ def main():
             fail_output(package, "Cal package version")
             version = package.stdout.decode().strip()
             print(f"PASS cal-package source={version} capabilities=env,exec,fs,net", flush=True)
+        with step("pty-harness"):
+            probe = run([sys.executable, "-I", ROOT / "ci/test_screen_harness.py"], ROOT, env, 45)
+            fail_output(probe, "PTY restoration controls")
+            print(probe.stdout.decode(), end="", flush=True)
         with step("toolchain"):
             wolf = stage(opts.host, opts.archive, work, env)
         shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".github", "target", "cal", ".lu-cache",
@@ -219,10 +234,11 @@ def main():
                 goldens(exe, source, work, env, tier)
             with step(f"writes-{tier}"):
                 writes(exe, source, work, env, tier)
+            with step(f"pty-{tier}"):
+                screen(exe, source, work, env, tier)
         with step("unit-native"):
             units(wolf, source, env)
-    print("NOT-RUN cal-pty: interactive release evidence is separate and required before a release", flush=True)
-    print(f"PASS cal-ci-baseline {opts.host} noninteractive", flush=True)
+    print(f"PASS cal-ci-baseline {opts.host} commands and PTYs", flush=True)
 
 
 if __name__ == "__main__":
