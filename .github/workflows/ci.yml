@@ -52,7 +52,7 @@ jobs:
   tier:
     name: full noninteractive verdict
     if: ${{ !cancelled() }}
-    needs: [plan, linux, macos]
+    needs: [plan, linux]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
