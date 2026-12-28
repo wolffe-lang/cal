@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "cal",
+  "experimental": true,
+  "manifest": "wolf.pkg",
+  "gate_workflow": ".github/workflows/release-gate.yml",
+  "gate_profile": "full",
+  "build": ["tools/build", "--release"],
+  "binaries": {"cal": "target/release/cal"},
+  "version_args": ["--version"],
+  "version_pattern": "^cal (?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$",
+  "smoke": [["{bin}/cal", "--version"], ["{bin}/cal", "-d", "2026-11-10", "-m", "11", "2026"]],
+  "extra_files": ["LICENSE-TRAINING-DATA"],
+  "notices": ["notices/WOLF-STD"]
+}

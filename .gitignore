@@ -2,3 +2,4 @@ cal
 .lu-cache
 *.provenance
 /target/
+/.wolf-bin/
