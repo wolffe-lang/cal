@@ -1,0 +1,14 @@
+#!/bin/sh
+# Build the release executable with the pinned compiler, never a Wolf on PATH.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+[ "$#" -eq 1 ] && [ "$1" = --release ] || { printf '%s\n' 'usage: tools/build --release' >&2; exit 2; }
+[ -x .wolf-bin/wolf ] && [ -f .wolf-bin/libwolf_rt.a ] && [ -f .wolf-bin/std/STD-REV ] || {
+    printf '%s\n' 'stage the pinned Wolf first with tools/fetch-toolchain' >&2; exit 1;
+}
+python3 -I -c 'import subprocess, tomllib; from pathlib import Path; pin=tomllib.loads(Path("wolf-toolchain.toml").read_text()); wolf=subprocess.check_output([".wolf-bin/wolf", "--version"],text=True).splitlines()[0]; assert wolf == pin["wolf"]["version_line"], wolf; assert Path(".wolf-bin/std/STD-REV").read_text().strip() == pin["std"]["rev"]'
+export WOLF_STD="$root/.wolf-bin/std" SHELL=/bin/sh
+mkdir -p target/release target/release-home target/release-tmp
+export HOME="$root/target/release-home" TMPDIR="$root/target/release-tmp"
+exec "$root/.wolf-bin/wolf" build --release cal.lu -o "$root/target/release/cal"
