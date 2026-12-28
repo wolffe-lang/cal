@@ -80,6 +80,14 @@ fn test_today_and_the_first_weekday() {
 	assert(s.first == 0)
 }
 
+fn test_interactive_option_spellings() {
+	assert(accepted(["-i"]).interactive)
+	assert(accepted(["interactive"]).interactive)
+	let long = accepted(["--interactive", "-d", "2027-02-01"])
+	assert(long.interactive && long.today.year == 2027 && long.today.month == 2 && long.today.day == 1)
+	assert(refusal(["--interactive", "2027"]) == "-i shows its own months, so it takes no month, count or year")
+}
+
 fn test_refusals_name_the_word() {
 	assert(refusal(["-x"]) == "no option -x (cal --help lists them)")
 	assert(refusal(["-n"]) == "-n needs a number of months")
