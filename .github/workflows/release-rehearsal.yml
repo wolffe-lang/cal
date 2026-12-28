@@ -29,13 +29,8 @@ jobs:
         name: derive the tag from the manifest at the exact head
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE"
-          python3 -I -c '
-          import re
-          from pathlib import Path
-          text = re.sub(r"//[^\n]*", "", Path("src/wolf.pkg").read_text())
-          (version,) = re.findall(r"\bversion\s*:\s*\"([^\"]+)\"", text)
-          print("tag=v" + version)
-          ' >> "$GITHUB_OUTPUT"
+          version=$(python3 -I ci/test_package.py --version)
+          printf 'tag=v%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: check the package and changelog
         env:
           TAG: ${{ steps.tag.outputs.tag }}

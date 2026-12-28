@@ -25,6 +25,8 @@ jobs:
         run: python3 -I ci/test_goldens.py
       - name: release metadata and distribution notices
         run: python3 -I ci/release-inputs.py
+      - name: release input paths and rehearsal preparation
+        run: python3 -I ci/test_release_paths.py
   linux:
     needs: plan
     runs-on: ubuntu-24.04
