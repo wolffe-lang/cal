@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Prove Cal's terminal behavior in a private foreground pseudoterminal."""
+import argparse
+from contextlib import contextmanager, suppress
+import fcntl
+import os
+from pathlib import Path
+import pty
+import resource
+import select
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+ENTER = b"\x1b[?1049h\x1b[?25l\x1b[2J"
+LEAVE = b"\x1b[0m\x1b[?25h\x1b[?1049l"
+MONTH = b"November 2026"
+BAR = b"arrows or hjkl move"
+TIMEOUT = 8
+TRANSCRIPT_BOUND = 1024 * 1024
+
+
+class NoWitness(Exception):
+    pass
+
+
+def need(ok, reason):
+    if not ok:
+        raise NoWitness(reason)
+
+
+def geometry(fd, rows, columns=80):
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+
+
+def attributes(fd):
+    state = termios.tcgetattr(fd)
+    # Some kernels mark input for reprocessing when canonical mode returns.
+    # This is transient queue state, not an application terminal setting.
+    state[3] &= ~getattr(termios, "PENDIN", 0)
+    return state
+
+
+class Terminal:
+    def __init__(self, cal, argv, env, cwd):
+        self.master, self.slave = pty.openpty()
+        self.pid = None
+        self.status = None
+        self.report = bytearray()
+        self.log = bytearray()
+        self.channel, guard = socket.socketpair()
+        try:
+            geometry(self.slave, 24)
+            self.pid = os.fork()
+            if self.pid == 0:
+                self.channel.close()
+                self.supervise(cal, argv, env, cwd, guard)
+            self.channel.settimeout(TIMEOUT)
+            need(self.channel.recv(1) == b"R", "could not establish a foreground terminal")
+            self.initial = attributes(self.slave)
+            self.channel.sendall(b"G")
+            self.channel.settimeout(None)
+            os.set_blocking(self.master, False)
+        except BaseException:
+            self.close()
+            raise
+        finally:
+            guard.close()
+
+    def supervise(self, cal, argv, env, cwd, channel):
+        # Keep the controlling session alive until the parent has inspected
+        # termios. On macOS, exit of the session leader revokes the slave.
+        child = None
+        reaped = False
+        code = 126
+        try:
+            os.close(self.master)
+            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+            os.setsid()
+            fcntl.ioctl(self.slave, termios.TIOCSCTTY, 0)
+            os.tcsetpgrp(self.slave, os.getpgrp())
+            # A typed Ctrl-C may signal the foreground group when ISIG is set.
+            # Only the application should act on it; keep its supervisor alive.
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            channel.sendall(b"R")
+            if channel.recv(1) != b"G":
+                return
+            child = os.fork()
+            if child == 0:
+                channel.close()
+                self.child(cal, argv, env, cwd)
+            while True:
+                found, status = os.waitpid(child, os.WNOHANG)
+                if found:
+                    reaped = True
+                    code = os.waitstatus_to_exitcode(status)
+                    break
+                if select.select([channel], [], [], 0.05)[0] and not channel.recv(1):
+                    break
+            if reaped:
+                channel.sendall(f"{code}\n".encode())
+                channel.recv(1)
+        except BaseException as error:
+            with suppress(OSError):
+                os.write(2, f"screen harness supervisor: {error}\n".encode())
+                channel.sendall(b"126\n")
+        finally:
+            if child and not reaped:
+                # The unreaped direct child still owns this PID. Never use a group.
+                with suppress(ProcessLookupError):
+                    os.kill(child, signal.SIGKILL)
+                os.waitpid(child, 0)
+            os._exit(0)
+
+    def child(self, cal, argv, env, cwd):
+        try:
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            for fd in (0, 1, 2):
+                os.dup2(self.slave, fd)
+            if self.slave > 2:
+                os.close(self.slave)
+            os.chdir(cwd)
+            os.execve(cal, [str(cal), *argv], env)
+        except BaseException as error:
+            with suppress(OSError):
+                os.write(2, f"screen harness child: {error}\n".encode())
+            os._exit(126)
+
+    def close(self):
+        self.channel.close()
+        if self.pid:
+            os.waitpid(self.pid, 0)
+        os.close(self.master)
+        os.close(self.slave)
+
+    def poll(self):
+        if self.status is None and select.select([self.channel], [], [], 0)[0]:
+            data = self.channel.recv(32)
+            need(bool(data), "PTY supervisor exited without reporting the child")
+            self.report.extend(data)
+            if self.report.endswith(b"\n"):
+                self.status = int(self.report)
+        return self.status
+
+    def read(self, timeout):
+        if not select.select([self.master], [], [], timeout)[0]:
+            return False
+        try:
+            data = os.read(self.master, 16384)
+        except BlockingIOError:
+            return False
+        self.log.extend(data)
+        need(len(self.log) <= TRANSCRIPT_BOUND, "terminal transcript exceeded the test budget")
+        return bool(data)
+
+    def expect(self, text, after=0):
+        deadline = time.monotonic() + TIMEOUT
+        while self.log.find(text, after) < 0:
+            remaining = deadline - time.monotonic()
+            need(remaining > 0, f"terminal never showed {text!r}")
+            more = self.read(min(remaining, 0.1))
+            if not more:
+                need(self.poll() is None, f"terminal exited {self.status} before showing {text!r}")
+
+    def send(self, data):
+        need(os.write(self.master, data) == len(data), "partial write to the test terminal")
+
+    def pause(self, seconds):
+        deadline = time.monotonic() + seconds
+        while (remaining := deadline - time.monotonic()) > 0:
+            self.read(remaining)
+        need(self.poll() is None, "the terminal quit on a lone Escape")
+
+    def complete(self):
+        deadline = time.monotonic() + TIMEOUT
+        while self.poll() is None:
+            remaining = deadline - time.monotonic()
+            need(remaining > 0, "the terminal did not exit")
+            self.read(min(remaining, 0.1))
+        while self.read(0):
+            pass
+        return self.status
+
+    def started(self):
+        self.expect(ENTER)
+        self.expect(MONTH)
+        self.expect(BAR)
+        need(attributes(self.slave)[3] & (termios.ICANON | termios.ECHO) == 0,
+             "interactive mode did not disable canonical input and echo")
+
+    def restored(self, exits=(0,)):
+        code = self.complete()
+        need(code in exits, f"terminal exit {code}, expected one of {exits}")
+        need(LEAVE in self.log and self.log.index(LEAVE) > self.log.index(ENTER), "alternate screen or cursor was not restored")
+        restored = attributes(self.slave)
+        need(restored == self.initial, f"terminal attributes were not restored: before={self.initial!r} after={restored!r}")
+
+
+@contextmanager
+def terminal(cal, argv, cwd, env, **extra):
+    session = Terminal(cal, argv, dict(env, **extra), cwd)
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+def witnesses(cal, cwd, env):
+    fixed = ["-i", "-d", "2026-11-10"]
+    with terminal(cal, ["--interactive", *fixed[1:]], cwd, env) as tty:
+        tty.started()
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen long-option quit restored", flush=True)
+
+    with terminal(cal, fixed, cwd, env) as tty:
+        tty.started()
+        tty.send(b"\x03")
+        tty.restored()
+    print("PASS cal-screen Ctrl-C byte restored", flush=True)
+
+    with terminal(cal, fixed, cwd, env, CAL_DEBUG="trap") as tty:
+        tty.started()
+        tty.send(b"!")
+        tty.restored((-signal.SIGABRT, 128 + signal.SIGABRT))
+    print("PASS cal-screen own test trap restored", flush=True)
+
+    with terminal(cal, fixed, cwd, env) as tty:
+        tty.started()
+        after = len(tty.log)
+        tty.send(b"\x1b[C]]j")
+        tty.expect(b"January 2027", after)
+        after = len(tty.log)
+        tty.send(b"{")
+        tty.expect(b"January 2026", after)
+        after = len(tty.log)
+        tty.send(b"t")
+        tty.expect(MONTH, after)
+        tty.send(b"\x1b")
+        tty.pause(0.15)
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen navigation today and lone Escape", flush=True)
+
+    with terminal(cal, fixed, cwd, env) as tty:
+        tty.started()
+        after = len(tty.log)
+        geometry(tty.slave, 18)
+        tty.expect(b"\x1b[18;1H" + BAR, after)
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen resize redraws and restores", flush=True)
+
+    with terminal(cal, fixed, cwd, env, TERM="dumb") as tty:
+        need(tty.complete() == 1, "TERM=dumb did not refuse")
+        need(b"cal -i: TERM is dumb, so the screen can't be drawn" in tty.log,
+             "TERM=dumb did not explain the refusal")
+        need(ENTER not in tty.log and LEAVE not in tty.log and attributes(tty.slave) == tty.initial,
+             "TERM=dumb changed the terminal")
+    print("PASS cal-screen TERM=dumb refused without changes", flush=True)
+
+    why = b"cal -i: standard input and output must be a terminal\n"
+    pipe = subprocess.run([cal, *fixed], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                          capture_output=True, timeout=TIMEOUT)
+    need((pipe.returncode, pipe.stdout, pipe.stderr) == (1, b"", why), "nonterminal input/output did not refuse exactly")
+    print("PASS cal-screen nonterminal refused with exit 1", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cal", type=Path)
+    args = parser.parse_args()
+    try:
+        with tempfile.TemporaryDirectory(prefix="cal-screen-") as tmp:
+            root = Path(tmp)
+            env = dict(HOME=tmp, CAL_DIR=str(root / "no-store"), LC_ALL="C", TZ="UTC0", TERM="xterm-256color",
+                       PATH=os.defpath, SHELL="/bin/sh")
+            witnesses(args.cal.resolve(), root, env)
+    except (NoWitness, OSError, subprocess.SubprocessError) as error:
+        sys.exit(f"FAIL cal-screen: {error}")
+
+
+if __name__ == "__main__":
+    main()
