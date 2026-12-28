@@ -21,6 +21,8 @@ jobs:
         run: test "$(git rev-parse 'HEAD^{tree}')" = "${{ steps.tree.outputs.tree }}"
       - name: test the CI wiring and verdict
         run: python3 -I ci/test_ci.py
+      - name: check golden stream handling
+        run: python3 -I ci/test_goldens.py
   linux:
     needs: plan
     runs-on: ubuntu-24.04

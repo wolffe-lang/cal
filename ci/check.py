@@ -103,13 +103,13 @@ def stage(host, archive, work, env):
     return wolf
 
 
-def golden_environment(args_path, suite, env):
-    result = dict(env, COLUMNS="80", CAL_WEEK_START="", CAL_DIR=str(suite / "no-store"))
+def golden_environment(args_path, env):
+    result = dict(env, COLUMNS="80", CAL_WEEK_START="", CAL_DIR="golden/no-store")
     path = args_path.with_suffix(".env")
     for line in path.read_text().splitlines() if path.is_file() else ():
         name, _, value = line.partition("=")
         if name == "CAL_DIR" and value == "golden/store":
-            result[name] = str(suite / "store")
+            result[name] = value
         elif name == "COLUMNS" and value.isascii() and value.isdecimal():
             result[name] = value
         elif name == "CAL_WEEK_START" and value in ("", "monday", "sunday"):
@@ -119,18 +119,30 @@ def golden_environment(args_path, suite, env):
     return result
 
 
+def golden_result(scenario):
+    transcript = scenario.with_suffix(".out").read_bytes()
+    if scenario.stem == "list-not-a-date":
+        return 2, b"", transcript
+    # pin.sh captured combined streams. A successful store read writes its
+    # malformed-record diagnostics before printing the listing. Separate the
+    # committed leading diagnostics, not lines from either observed stream.
+    lines = transcript.splitlines(keepends=True)
+    first_output = next((i for i, line in enumerate(lines) if not line.startswith(b"cal: golden/store/")), len(lines))
+    return 0, b"".join(lines[first_output:]), b"".join(lines[:first_output])
+
+
 def goldens(exe, source, work, env, tier):
+    need(source != work and source.is_relative_to(work), "goldens require a disposable source checkout")
     suite = source / "golden"
     scenarios = sorted(suite.glob("*.args"))
     need(scenarios and {path.with_suffix(".out") for path in scenarios} | {suite / "writes.out"} == set(suite.glob("*.out")),
          "golden argument and output census differs")
     for scenario in scenarios:
-        expected = scenario.with_suffix(".out").read_bytes()
-        negative = scenario.stem == "list-not-a-date"
-        result = run([exe, *shlex.split(scenario.read_text())], work, golden_environment(scenario, suite, env), 30)
-        need(result.returncode == (2 if negative else 0), f"{scenario.name}: unexpected exit={result.returncode}")
-        output(f"{scenario.name} stdout", result.stdout, b"" if negative else expected)
-        output(f"{scenario.name} stderr", result.stderr, expected if negative else b"")
+        status, stdout, stderr = golden_result(scenario)
+        result = run([exe, *shlex.split(scenario.read_text())], source, golden_environment(scenario, env), 30)
+        need(result.returncode == status, f"{scenario.name}: expected exit={status}, got exit={result.returncode}")
+        output(f"{scenario.name} stdout", result.stdout, stdout)
+        output(f"{scenario.name} stderr", result.stderr, stderr)
         print(f"PASS cal-golden {tier} {scenario.stem} exit={result.returncode}", flush=True)
     print(f"PASS cal-goldens {tier} cases={len(scenarios)}", flush=True)
 
