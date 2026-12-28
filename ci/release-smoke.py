@@ -15,7 +15,8 @@ def need(ok, why):
 
 
 def main():
-    archive, fixtures = map(Path, sys.argv[1:])
+    # The PTY subprocess runs from a clean directory, not from the caller's.
+    archive, fixtures = (Path(arg).resolve() for arg in sys.argv[1:])
     top = archive.name.removesuffix(".tar.gz")
     host = next((h for h in ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin") if top.endswith("-" + h)), None)
     need(host is not None, "unrecognized archive host")

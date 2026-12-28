@@ -86,6 +86,8 @@ def main():
                                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
         need(result.returncode == 0 and out.is_file() and out.read_text() == f"tag=v{package}\n",
              f"rehearsal prepare did not derive the tag from {cfg['manifest']}: {result.stderr.strip()}")
+    owned("ci/test_release_smoke.py")
+    subprocess.run([sys.executable, "-I", "ci/test_release_smoke.py"], cwd=ROOT, check=True, timeout=30)
     print(f"PASS cal-release-paths checkout, artifact paths and prepare tag=v{package}")
 
 
