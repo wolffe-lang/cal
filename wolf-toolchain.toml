@@ -1,0 +1,12 @@
+# The CI baseline needs Wolf only. No compiler or interpreter is found on PATH.
+[wolf]
+repo = "wolffe-lang/wolf-lang"
+version = "0.2.48"
+rev = "0962f61a369908a77fffa76163e9b9538c5e3355"
+version_line = "wolf 0.2.48 (wolfgang, pin 0962f61)"
+x86_64-unknown-linux-gnu = "1014260c459db67110a3f6973a50772313cb972e0bb02b2c4c764ca676fd89bf"
+aarch64-apple-darwin = "8e181bafdcd24606f6854feb36d29a397551b4f43aeacfa706595444300a736e"
+
+[std]
+repo = "wolffe-lang/wolf-std"
+rev = "20e8daba49745fa56d92bfd3d6a3c76de0457f4d"
