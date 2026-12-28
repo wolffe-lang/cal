@@ -1,0 +1,101 @@
+# Generated from ci.yml by the pinned release-adapter; checked for drift.
+name: release gate
+on:
+  workflow_call:
+    outputs:
+      tested-sha:
+        description: Exact tag commit whose complete release gate succeeded
+        value: ${{ jobs.complete.outputs.tested-sha }}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.identity.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: identity
+        name: exact stable tag commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_TYPE" = tag
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" = "$GITHUB_SHA"
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+  plan:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: tree
+        name: read the checkout tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - name: the tree under test is ${{ steps.tree.outputs.tree }}
+        run: test "$(git rev-parse 'HEAD^{tree}')" = "${{ steps.tree.outputs.tree }}"
+      - name: test the CI wiring and verdict
+        run: python3 -I ci/test_ci.py
+      - name: check golden stream handling
+        run: python3 -I ci/test_goldens.py
+      - name: release metadata and distribution notices
+        run: python3 -I ci/release-inputs.py
+  linux:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: test pinned Cal builds, commands and terminals on Linux
+        run: python3 -I ci/check.py --host x86_64-unknown-linux-gnu
+  macos:
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: test pinned Cal builds, commands and terminals on macOS
+        run: python3 -I ci/check.py --host aarch64-apple-darwin
+  tier:
+    name: full baseline verdict
+    if: ${{ !cancelled() }}
+    needs: [plan, linux, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: verify both host jobs ran and passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -I ci/verdict.py
+  complete:
+    needs: [verify, tier]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.tier.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tested-sha: ${{ needs.verify.outputs.sha }}
+    steps:
+      - name: complete release profile
+        run: echo 'PROFILE-complete full'
