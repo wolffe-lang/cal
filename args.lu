@@ -170,7 +170,7 @@ fn parse_args(args: List[str], now: Date, week_start: int, mut why: str) -> Comm
 		} else if arg == "-h" || arg == "--no-highlight" {
 			highlight = false
 			i += 1
-		} else if arg == "-i" || arg == "interactive" {
+		} else if arg == "-i" || arg == "--interactive" || arg == "interactive" {
 			interactive = true
 			i += 1	
 		} else if arg == "--help" {
