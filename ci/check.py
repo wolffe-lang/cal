@@ -197,7 +197,7 @@ def main():
             package = run([sys.executable, "-I", ROOT / "ci/test_package.py", "--version"], ROOT, env, 30)
             fail_output(package, "Cal package version")
             version = package.stdout.decode().strip()
-            print(f"PASS cal-package source={version} capabilities=env,fs", flush=True)
+            print(f"PASS cal-package source={version} capabilities=env,exec,fs,net", flush=True)
         with step("toolchain"):
             wolf = stage(opts.host, opts.archive, work, env)
         shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".github", "target", "cal", ".lu-cache",
