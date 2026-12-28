@@ -26,6 +26,12 @@ fn marks_wanted(highlight: bool) -> bool {
 
 
 fn main() -> int {
+    let args = env.args()
+    if args.len == 1 && args[0] == "--version" {
+        print("cal 0.1.0")
+        return 0
+    }
+
     let seconds = time.unix_ms() / 1000
     let now = time.local(seconds) else |_| {
     	eprint("cal: can't read the local time zone, so today is UTC's")
@@ -36,7 +42,6 @@ fn main() -> int {
 
     let today = Date { year: now.year, month: now.month, day: now.day }
 
-    let args = env.args()
     if args.len > 0 && args[0] == "list" {
     	return list_command(args[1..], today)
     }

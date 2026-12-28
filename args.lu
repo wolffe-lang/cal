@@ -26,6 +26,7 @@ fn usage_text() -> str {
 		   cal rm LINE
 		   cal todo [add [DATE] TITLE... | done LINE | undo LINE | rm LINE]
 		   cal help
+		   cal --version
 	  -m, --month MONTH		the month to show: 1 to 12, or a name (march, mar)
 	  -n, --months COUNT	how many months, from the month shown
 	  -y, --year			January to December of YEAR, or of this year

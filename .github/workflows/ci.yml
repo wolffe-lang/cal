@@ -23,6 +23,8 @@ jobs:
         run: python3 -I ci/test_ci.py
       - name: check golden stream handling
         run: python3 -I ci/test_goldens.py
+      - name: check package metadata and toolchain pins
+        run: python3 -I ci/test_package.py
   linux:
     needs: plan
     runs-on: ubuntu-24.04

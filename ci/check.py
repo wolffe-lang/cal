@@ -193,6 +193,11 @@ def main():
         tmp.mkdir()
         env = dict(PATH=os.environ.get("PATH", os.defpath), HOME=str(home), TMPDIR=str(tmp), SHELL="/bin/sh",
                    CAL_DIR=str(work / "no-store"), CAL_WEEK_START="", TZ="UTC0", TERM="dumb", LC_ALL="C", COLUMNS="80")
+        with step("package"):
+            package = run([sys.executable, "-I", ROOT / "ci/test_package.py", "--version"], ROOT, env, 30)
+            fail_output(package, "Cal package version")
+            version = package.stdout.decode().strip()
+            print(f"PASS cal-package source={version} capabilities=env,fs", flush=True)
         with step("toolchain"):
             wolf = stage(opts.host, opts.archive, work, env)
         shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".github", "target", "cal", ".lu-cache",
@@ -204,6 +209,12 @@ def main():
                 result = run([wolf, "build", *flags, "cal.lu", "-o", exe], source, env, 1200)
                 fail_output(result, f"{tier} build")
                 need(exe.is_file() and os.access(exe, os.X_OK), f"{tier} build didn't produce an executable")
+            with step(f"version-{tier}"):
+                result = run([exe, "--version"], work, dict(env, TZ="not-a-zone", HOME="", CAL_DIR=""), 30)
+                fail_output(result, f"{tier} version")
+                output(f"{tier} version stdout", result.stdout, f"cal {version}\n".encode())
+                output(f"{tier} version stderr", result.stderr, b"")
+                print(f"PASS cal-version {tier} {version}", flush=True)
             with step(f"goldens-{tier}"):
                 goldens(exe, source, work, env, tier)
             with step(f"writes-{tier}"):
