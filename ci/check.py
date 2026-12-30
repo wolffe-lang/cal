@@ -175,7 +175,7 @@ def units(wolf, source, env):
     files = sorted(source.glob("*_test.lu"))
     expected = Counter((path.name, name) for path in files for name in UNIT_PREFIX.findall(path.read_text()))
     need(files and expected and all(n == 1 for n in expected.values()), "invalid unit discovery input")
-    result = run([wolf, "test", "--native", "--no-doc", "--json", *(file.name for file in files)], source, env, 1200)
+    result = run([wolf, "test", "--error-limit=0", "--native", "--no-doc", "--json", *(file.name for file in files)], source, env, 1200)
     fail_output(result, "native unit tests")
     records = [json.loads(line) for line in result.stdout.splitlines()]
     rows = [record for record in records if record.get("event") == "test"]
@@ -221,7 +221,7 @@ def main():
             exe = work / f"cal-{tier}"
             with step(f"build-{tier}"):
                 flags = ["--release"] if tier == "release" else []
-                result = run([wolf, "build", *flags, "cal.lu", "-o", exe], source, env, 1200)
+                result = run([wolf, "build", "--error-limit=0", *flags, "cal.lu", "-o", exe], source, env, 1200)
                 fail_output(result, f"{tier} build")
                 need(exe.is_file() and os.access(exe, os.X_OK), f"{tier} build didn't produce an executable")
             with step(f"version-{tier}"):

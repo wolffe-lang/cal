@@ -11,4 +11,4 @@ python3 -I -c 'import subprocess, tomllib; from pathlib import Path; pin=tomllib
 export WOLF_STD="$root/.wolf-bin/std" SHELL=/bin/sh
 mkdir -p target/release target/release-home target/release-tmp
 export HOME="$root/target/release-home" TMPDIR="$root/target/release-tmp"
-exec "$root/.wolf-bin/wolf" build --release cal.lu -o "$root/target/release/cal"
+exec "$root/.wolf-bin/wolf" build --release --error-limit=0 cal.lu -o "$root/target/release/cal"
