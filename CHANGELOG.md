@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — 2026-12-28
+## 0.1.0 — 2026-12-31
 
 First experimental release of Cal, a local calendar written in Wolf.
 
