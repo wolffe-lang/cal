@@ -183,3 +183,24 @@ fn agenda_pane(
         }
     }
 }
+
+/// The todos, each wrapped to the pane, as many as fit.
+fn todo_pane(mut g: Grid, top: int, left: int, height: int, width: int, todos: List[Todo]) {
+    draw_box(mut g, top, left, height, width, "Todos")
+    var row = top + 1
+    for t in todos {
+        let box = if t.done then "[x]" else "[ ]"
+        var due = ""
+        if t.due >= 0 {
+            let d = date_of(t.due)
+            due = "{d.year:04}-{d.month:02}-{d.day:02} "
+        }
+        for line in wrapped("{box} {due}{t.title}", width - 2) {
+            if row >= top + height - 1 {
+                return
+            }
+            put_text(mut g, row, left + 1, line, PLAIN)
+            row += 1
+        }
+    }
+}
