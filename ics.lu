@@ -1,6 +1,7 @@
 //! `cal export`: the store as iCalendar (RFC 5545), the format other
 //! calendars read, on standard output.
 
+use std.fs
 use std.time
 
 /// The longest a line of the file may be, in octets, not counting its CR
@@ -204,4 +205,68 @@ fn calendar_bytes(
     }
     push_text(mut out, "END:VCALENDAR\r\n")
     out
+}
+
+/// When the file `name` in `place` was last changed, as a DTSTAMP; now
+/// when that can't be read.
+fn file_stamp(place: Place, name: str) -> str {
+    let ms = fs.modified_ms(fs.join(place.dir, name)) else time.unix_ms()
+    ics_stamp(ms)
+}
+
+/// `cal export [DATE | DATE..DATE]`: the store as one iCalendar object on
+/// standard output. With a date or a run of dates, only the events that
+/// happen in it and the todos due in it.
+fn export_command(words: List[str], today: Date) -> int {
+    var from = -1
+    var to = NEVER
+    if words.len > 1 {
+        eprint("cal export: at most one date or run of dates, not {words.len} words")
+        return 2
+    }
+    if words.len == 1 {
+        var why = ""
+        let (a, b) = day_span(words[0], day_number(today), mut why) else |_| {
+            eprint("cal export: {why}")
+            return 2
+        }
+        from = a
+        to = b
+    }
+    let place = store_place() else |_| {
+        eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
+        return 1
+    }
+    var why = ""
+    let events = read_events(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    let todos = read_todos(place, mut why) else |_| {
+        eprint("cal: {why}")
+        return 1
+    }
+    var chosen = List[Event]()
+    for e in events {
+        if from < 0 || starts_between(e, from, to).len > 0 {
+            (mut chosen).push(e)
+        }
+    }
+    var due = List[Todo]()
+    for t in todos {
+        if from < 0 || t.due >= from && t.due <= to {
+            (mut due).push(t)
+        }
+    }
+    if chosen.len == 0 && due.len == 0 {
+        eprint("cal export: nothing to export, and a calendar must hold at least one event or todo")
+        return 1
+    }
+    let bytes = calendar_bytes(chosen, due, file_stamp(place, "events"), file_stamp(place, "todos"))
+    var out = fs.stdout()
+    fs.write_chunk(mut out, bytes) else |_| {
+        eprint("cal: can't write to standard output")
+        return 1
+    }
+    0
 }
