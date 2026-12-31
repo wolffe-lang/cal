@@ -45,17 +45,67 @@ fn panes_for(width: int, height: int) -> Panes {
     }
 }
 
+/// The pane with the focus: the calendar's months, the agenda or the todos.
+const CALENDAR: int = 0
+
+const AGENDA: int = 1
+
+const TODOS: int = 2
+
+/// What the screen shows besides the store, all of it scalars, so that a
+/// turn can change it from inside its region: the cursor's day, today, the
+/// week's first day, the first month shown (-1 before the first frame), the
+/// pane with the focus, the agenda's and the todos' chosen lines (-1 for
+/// none), whether the help is showing, whether colour may be used, and
+/// whether the status line ends with the regions' ledger (`CAL_DEBUG=mem`).
+struct View {
+    cursor: int,
+    today: int,
+    first: int,
+    first_shown: int,
+    focus: int,
+    pick: int,
+    todo_pick: int,
+    helping: bool,
+    colour: bool,
+    mem: bool,
+}
+
+/// How a pane's box is drawn: with the focus, its title bold and its frame
+/// cyan (where colour may be used); without, plain.
+fn frame_look(v: View, pane: int) -> int {
+    if v.focus != pane {
+        return PLAIN
+    }
+    if v.colour then CYAN else PLAIN
+}
+
+/// A pane's box: closed, its title in its top line, the frame drawn `look`
+/// and the title bold when the pane has the focus.
+fn pane_box(
+    mut g: Grid,
+    top: int,
+    left: int,
+    height: int,
+    width: int,
+    title: str,
+    look: int,
+    focused: bool,
+) {
+    put_text(mut g, top, left, "┌{"─".repeat(width - 2)}┐", look)
+    for r in top + 1..top + height - 1 {
+        put_text(mut g, r, left, "│", look)
+        put_text(mut g, r, left + width - 1, "│", look)
+    }
+    put_text(mut g, top + height - 1, left, "└{"─".repeat(width - 2)}┘", look)
+    if title.len > 0 {
+        put_text(mut g, top, left + 2, " {title} ", if focused then BOLD else PLAIN)
+    }
+}
+
 /// A closed box, its title in its top line.
 fn draw_box(mut g: Grid, top: int, left: int, height: int, width: int, title: str) {
-    put_text(mut g, top, left, "┌{"─".repeat(width - 2)}┐", PLAIN)
-    for r in top + 1..top + height - 1 {
-        put_text(mut g, r, left, "│", PLAIN)
-        put_text(mut g, r, left + width - 1, "│", PLAIN)
-    }
-    put_text(mut g, top + height - 1, left, "└{"─".repeat(width - 2)}┘", PLAIN)
-    if title.len > 0 {
-        put_text(mut g, top, left + 2, " {title} ", PLAIN)
-    }
+    pane_box(mut g, top, left, height, width, title, PLAIN, false)
 }
 
 /// `text` in lines of at most `width` characters, broken between words,
