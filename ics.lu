@@ -100,3 +100,27 @@ fn twins(mut seen: List[str], text: str) -> int {
     (mut seen).push(text)
     n
 }
+
+/// The RRULE of a repeating event (§3.3.10, §3.8.5.3), or "" for one that
+/// doesn't repeat. UNTIL has DTSTART's type: a date for an all-day event,
+/// and for a timed one the start time on the last day, floating as
+/// DTSTART is. A month or year without the event's date is skipped, as cal
+/// skips it.
+fn rrule(e: Event) -> str {
+    if e.every == "" {
+        return ""
+    }
+    let freq = if e.every == "week" {
+        "WEEKLY"
+    } else if e.every == "month" {
+        "MONTHLY"
+    } else {
+        "YEARLY"
+    }
+    if e.until == NEVER {
+        return "RRULE:FREQ={freq}"
+    }
+    let last = date_of(e.until)
+    let until = if e.start < 0 then ics_date(last) else ics_time(last, e.start)
+    "RRULE:FREQ={freq};UNTIL={until}"
+}
