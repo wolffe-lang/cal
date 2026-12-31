@@ -204,6 +204,84 @@ fn screen_now(store: Shown, cursor: int, today: int, first: int, mut first_shown
     draw_panes(p, first_shown, cursor, today, first, store.events, store.todos, status_of(store))
 }
 
+/// What a dialog did: the number of the line it added to the file `file`
+/// ("" when it added nothing), and whether cal is to quit.
+struct Answer {
+    file: str,
+    line: int,
+    quit: bool,
+}
+
+/// Run a dialog over the screen until it is saved or closed: a loop of
+/// its own, each key in a region of its own. The key's region decides
+/// (`did`); the dialog acts after it, checking and saving. `shown` is what
+/// the screen shows and `ahead` the keys typed ahead, both kept up to date.
+fn run_dialog(
+    kind: int,
+    store: Shown,
+    cursor: int,
+    today: int,
+    first: int,
+    first_shown: int,
+    mut shown: Grid,
+    mut ahead: List[byte],
+) -> Answer {
+    var d = if kind == EVENT_DIALOG then event_dialog(cursor) else todo_dialog()
+    let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
+    var top = first_shown
+    while true {
+        var did = STAY
+        region key {
+            var next = screen_now(store, cursor, today, first, mut top)
+            draw_dialog(mut next, d)
+            tty.write(diff_bytes(shown, next)) else |_| {
+                did = QUIT
+            }
+            keep(mut shown, next)
+            let woke = if did == QUIT then tty.STOP else wait_input(mut ahead)
+            if woke == tty.STOP {
+                did = QUIT
+            } else if woke == tty.INPUT {
+                let k = next_key(mut ahead)
+                if k.name == "ctrl" && k.text == "l" {
+                    forget(mut shown)
+                }
+                if trap_key && k.name == "char" && k.text == "!" {
+                    let none = List[int]()
+                    print("{none[0]}")
+                }
+                did = press(mut d, k)
+            }
+        }
+        if did == QUIT {
+            return Answer { file: "", line: 0, quit: true }
+        }
+        if did == CLOSE {
+            return Answer { file: "", line: 0, quit: false }
+        }
+        if did == SAVE {
+            let checked = if kind == EVENT_DIALOG then check_event(d) else check_todo(d, today)
+            if checked.field >= 0 {
+                d.focus = checked.field
+                d.message[0] = checked.why
+                continue
+            }
+            let file = if kind == EVENT_DIALOG then "events" else "todos"
+            var why = ""
+            let place = store_place() else |_| {
+                d.message[0] = "HOME is not set, so there is no ~/.cal (set CAL_DIR)"
+                continue
+            }
+            let number = add_line(place, file, checked.line, mut why) else |_| {
+                d.message[0] = why
+                continue
+            }
+            return Answer { file: file, line: number, quit: false }
+        }
+    }
+    Answer { file: "", line: 0, quit: true }
+}
+
 /// `cal -i`: take the terminal, show the month, and give the terminal back
 /// on `q`, Ctrl-C or any other way out. Answers the exit status.
 fn screen_command(today: Date, first: int) -> int {
