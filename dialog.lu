@@ -338,3 +338,46 @@ fn check_todo(d: Dialog, today: int) -> Checked {
     }
     Checked { line: line, field: -1, why: "" }
 }
+
+/// Draw the dialog in the middle of `g`: a box, a line a field with the
+/// cursor reversed in the field that has it, the message (wrapped, and
+/// the box as tall as it needs) and the keys. Nothing is drawn below the
+/// smallest window, where the panes say how big it must be.
+fn draw_dialog(mut g: Grid, d: Dialog) {
+    if g.width < MIN_W || g.height < MIN_H {
+        return
+    }
+    let width = if g.width < 54 then g.width else 54
+    let said = wrapped(d.message[0], width - 6)
+    let height = d.fields.len + 5 + said.len
+    let left = (g.width - width) / 2
+    let top = (g.height - height) / 2
+    let blank = " ".repeat(width)
+    for r in top..top + height {
+        put_text(mut g, r, left, blank, PLAIN)
+    }
+    draw_box(mut g, top, left, height, width, if d.kind == "event" then "New event" else "New todo")
+    for k in 0..d.fields.len {
+        let row = top + 2 + k
+        put_text(mut g, row, left + 3, d.fields[k].label, PLAIN)
+        let cells = if d.fields[k].width == 0 then width - 18 else d.fields[k].width + 1
+        put_text(mut g, row, left + 12, "[", PLAIN)
+        let chars = d.texts[k].chars()
+        let cursor = d.texts[k][..d.at[k]].chars().len
+        var from = 0
+        if cursor >= cells {
+            from = cursor - cells + 1
+        }
+        for c in 0..cells {
+            let n = from + c
+            let ch = if n < chars.len then "{chars[n]}" else " "
+            let here = k == d.focus && n == cursor && !d.asking
+            put_text(mut g, row, left + 13 + c, ch, if here then REVERSE else PLAIN)
+        }
+        put_text(mut g, row, left + 13 + cells, "]  {d.fields[k].hint}", PLAIN)
+    }
+    for k in 0..said.len {
+        put_text(mut g, top + d.fields.len + 3 + k, left + 3, said[k], PLAIN)
+    }
+    put_text(mut g, top + height - 2, left + 3, "Tab next  Enter save  Esc cancel", PLAIN)
+}
