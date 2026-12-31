@@ -169,3 +169,39 @@ fn vtodo_lines(t: Todo, uid: str, stamp: str) -> List[str] {
     (mut lines).push("END:VTODO")
     lines
 }
+
+/// The whole iCalendar object (§3.4), as the bytes of the file: every
+/// event, then every todo, each line folded. `events_stamp` and
+/// `todos_stamp` are when each file was last changed, which is what
+/// DTSTAMP means in a calendar with no METHOD (§3.8.7.2). Each component
+/// is made in a region of its own: only its bytes, pushed onto `out`,
+/// outlive it.
+fn calendar_bytes(
+    events: List[Event],
+    todos: List[Todo],
+    events_stamp: str,
+    todos_stamp: str,
+) -> List[byte] {
+    var out = List[byte]()
+    push_text(mut out, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")
+    push_text(mut out, folded("PRODID:-//cal in wolf//cal//EN"))
+    var seen = List[str]()
+    for e in events {
+        let twin = twins(mut seen, e.text)
+        region component {
+            for l in vevent_lines(e, uid_of(e.text, twin), events_stamp) {
+                push_text(mut out, folded(l))
+            }
+        }
+    }
+    for t in todos {
+        let twin = twins(mut seen, t.text)
+        region component {
+            for l in vtodo_lines(t, uid_of(t.text, twin), todos_stamp) {
+                push_text(mut out, folded(l))
+            }
+        }
+    }
+    push_text(mut out, "END:VCALENDAR\r\n")
+    out
+}
