@@ -153,3 +153,19 @@ fn vevent_lines(e: Event, uid: str, stamp: str) -> List[str] {
     (mut lines).push("END:VEVENT")
     lines
 }
+
+/// The content lines of one todo (§3.6.2), unfolded: its status, and a
+/// due date when it has one.
+fn vtodo_lines(t: Todo, uid: str, stamp: str) -> List[str] {
+    var lines = List[str]()
+    (mut lines).push("BEGIN:VTODO")
+    (mut lines).push("UID:{uid}")
+    (mut lines).push("DTSTAMP:{stamp}")
+    if t.due >= 0 {
+        (mut lines).push("DUE;VALUE=DATE:{ics_date(date_of(t.due))}")
+    }
+    (mut lines).push("SUMMARY:{ics_text(t.title)}")
+    (mut lines).push(if t.done then "STATUS:COMPLETED" else "STATUS:NEEDS-ACTION")
+    (mut lines).push("END:VTODO")
+    lines
+}
