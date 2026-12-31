@@ -21,6 +21,7 @@ fn usage_text() -> str {
 	usage: cal [-M | -S] [-h] [-d DATE] [-m MONTH] [-n COUNT] [[MONTH] YEAR]
 		   cal [-M | -S] [-h] [-d DATE] -y [YEAR]
 		   cal [-M | -S] [-h] [-d DATE] -yc
+		   cal -i [-M | -S] [-d DATE]
 		   cal list [DATE | DATE..DATE]
 		   cal add EVENT...
 		   cal rm LINE
