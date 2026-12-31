@@ -282,78 +282,97 @@ fn run_dialog(
     Answer { file: "", line: 0, quit: true }
 }
 
-/// `cal -i`: take the terminal, show the month, and give the terminal back
-/// on `q`, Ctrl-C or any other way out. Answers the exit status.
+/// `cal -i`: take the terminal, show the calendar, and give the terminal
+/// back on `q`, Ctrl-C or any other way out. Each reading of the store is
+/// a region of its own, read again after every save. Inside it, each wake
+/// of the loop is a turn in a region of its own; a turn that opens a
+/// dialog only says so, and the loop runs the dialog after it, in a region
+/// of the dialog's own. Answers the exit status.
 fn screen_command(today: Date, first: int) -> int {
     if !(os_isatty(0) else false) || !(os_isatty(1) else false) {
         eprint("cal -i: standard input and output must be a terminal")
         return 1
     }
-
     let term_name = env.get("TERM") else ""
     if term_name == "dumb" {
         eprint("cal -i: TERM is dumb, so the screen can't be drawn")
         return 1
     }
-
     let saved = tty.claim() else |_| {
         eprint("cal -i: the terminal can't be set up")
         return 1
     }
-
     let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
     let today_number = day_number(today)
     var cursor = today_number
-    let store = load_shown()
-
     var running = true
     var shown = blank_grid(0, 0)
     var first_shown = -1
+    var ahead = List[byte]()
+    var said = ""
     while running {
-        region turn {
-            let next = screen_now(store, cursor, today_number, first, mut first_shown)
-            tty.write(diff_bytes(shown, next)) else |_| {
-                running = false
+        region reading {
+            var store = load_shown()
+            if said != "" && store.place != "" {
+                store.note = said
             }
-            keep(mut shown, next)
-            let woke = tty.wait(-1) else tty.STOP
-            if woke == tty.STOP {
-                running = false
-            } else if woke == tty.INPUT {
-                var pending = tty.read() else List[byte]()
-                if pending.len == 0 {
-                    running = false
-                }
-                var at = 0
-                while at < pending.len {
-                    let (k, next_at) = keys.decode(pending, at) else |_| {
-                        let woke_again = tty.wait(25) else tty.TIMEOUT
-                        if woke_again == tty.INPUT {
-                            let rest = tty.read() else List[byte]()
-                            for b in rest {
-                                (mut pending).push(b)
-                            }
-                            continue
-                        }
-                        keys.alone(pending, at)
-                    }
-                    at = next_at
-                    if k.name == "char" && k.text == "q" || k.name == "ctrl" && k.text == "c" {
+            var changed = false
+            while running && !changed {
+                var action = NO_DIALOG
+                region turn {
+                    let next = screen_now(store, cursor, today_number, first, mut first_shown)
+                    tty.write(diff_bytes(shown, next)) else |_| {
                         running = false
                     }
-                    if k.name == "ctrl" && k.text == "l" {
-                        forget(mut shown)
+                    keep(mut shown, next)
+                    let woke = if running then wait_input(mut ahead) else tty.STOP
+                    if woke == tty.STOP {
+                        running = false
                     }
-                    if trap_key && k.name == "char" && k.text == "!" {
-                        let none = List[int]()
-                        print("{none[0]}")
+                    while running && action == NO_DIALOG && ahead.len > 0 {
+                        let k = next_key(mut ahead)
+                        if k.name == "char" && k.text == "q" || k.name == "ctrl" && k.text == "c" {
+                            running = false
+                        }
+                        if k.name == "ctrl" && k.text == "l" {
+                            forget(mut shown)
+                        }
+                        if trap_key && k.name == "char" && k.text == "!" {
+                            let none = List[int]()
+                            print("{none[0]}")
+                        }
+                        if k.name == "char" && k.text == "a" {
+                            action = EVENT_DIALOG
+                        }
+                        if k.name == "char" && k.text == "n" {
+                            action = TODO_DIALOG
+                        }
+                        cursor = clamped(moved(cursor, k, today_number))
                     }
-                    cursor = clamped(moved(cursor, k, today_number))
+                }
+                if running && action != NO_DIALOG {
+                    let answer = copy region dialog {
+                        run_dialog(
+                            action,
+                            store,
+                            cursor,
+                            today_number,
+                            first,
+                            first_shown,
+                            mut shown,
+                            mut ahead,
+                        )
+                    }
+                    if answer.quit {
+                        running = false
+                    } else if answer.file != "" {
+                        said = copy "added {answer.file} line {answer.line}"
+                        changed = true
+                    }
                 }
             }
         }
     }
-
     tty.give_back(saved)
     0
 }

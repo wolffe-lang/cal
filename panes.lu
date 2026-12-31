@@ -256,7 +256,7 @@ fn draw_panes(
         mut page,
         p.height - 1,
         0,
-        "←→↑↓ hjkl move  [ ] month  {{ }} year  t today  ^L redraw  q quits",
+        "←→↑↓ hjkl move  [ ] month  t today  a event  n todo  q quits",
         REVERSE,
     )
     page
