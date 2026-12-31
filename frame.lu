@@ -61,3 +61,11 @@ fn keep(mut shown: Grid, next: Grid) {
         shown.cells[i] = Cell { ch: next.cells[i].ch, attr: next.cells[i].attr }
     }
 }
+
+/// Forget what the screen shows, so that the next frame draws it whole
+/// (Ctrl-L, for a screen something else wrote on).
+fn forget(mut shown: Grid) {
+    (mut shown.cells).reset()
+    shown.width = 0
+    shown.height = 0
+}
