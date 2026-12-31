@@ -26,13 +26,19 @@ struct Field {
     start: str,
 }
 
-/// A dialog: what it adds ("event" or "todo") and its fields, which never
-/// change once it is open; then what is typed in each field and where the
-/// cursor is in it (a byte offset, at the start of a character), the field
-/// with the cursor, the message line, and whether it is asking to discard
-/// what was typed. A key changes only lists, by index, and scalars.
+/// A dialog: what it is for ("event", "todo" or "delete"), the file it
+/// changes, its heading, the line it changes ("" for a new one), whether a
+/// todo it edits is done, and its fields, none of which change once it is
+/// open; then what is typed in each field and where the cursor is in it (a
+/// byte offset, at the start of a character), the field with the cursor,
+/// the message line, and whether it is asking to discard what was typed. A
+/// key changes only lists, by index, and scalars.
 struct Dialog {
     kind: str,
+    file: str,
+    heading: str,
+    old: str,
+    done: bool,
     fields: List[Field],
     texts: List[str],
     at: List[int],
@@ -42,7 +48,7 @@ struct Dialog {
 }
 
 /// A dialog with these fields, each holding the text it starts with.
-fn open_dialog(kind: str, take fields: List[Field]) -> Dialog {
+fn open_dialog(kind: str, heading: str, take fields: List[Field]) -> Dialog {
     var texts = List[str]()
     var at = List[int]()
     for k in 0..fields.len {
@@ -53,6 +59,10 @@ fn open_dialog(kind: str, take fields: List[Field]) -> Dialog {
     (mut message).push("")
     Dialog {
         kind: kind,
+        file: if kind == "todo" then "todos" else "events",
+        heading: heading,
+        old: "",
+        done: false,
         fields: fields,
         texts: texts,
         at: at,
@@ -67,32 +77,93 @@ fn typed(label: str, width: int, hint: str, start: str) -> Field {
     Field { label: label, hint: hint, width: width, choices: "", start: start }
 }
 
-/// The new-event dialog, on the day numbered `day`.
-fn event_dialog(day: int) -> Dialog {
+/// A day as the file writes it, YYYY-MM-DD.
+fn day_word(day: int) -> str {
     let d = date_of(day)
+    "{d.year:04}-{d.month:02}-{d.day:02}"
+}
+
+/// The event dialog with its fields holding `title`, the days, the time,
+/// the repeat and its end, as words ("" for none); `heading` says what it
+/// is for.
+fn event_fields(
+    heading: str,
+    title: str,
+    days: List[str],
+    time: str,
+    every: str,
+    until: str,
+) -> Dialog {
     var fields = List[Field]()
-    (mut fields).push(typed("Title", 0, "", ""))
-    (mut fields).push(typed("Date", 10, "", "{d.year:04}-{d.month:02}-{d.day:02}"))
-    (mut fields).push(typed("Last day", 10, "blank: one day", ""))
-    (mut fields).push(typed("Time", 11, "blank: all day", ""))
+    (mut fields).push(typed("Title", 0, "", title))
+    (mut fields).push(typed("Date", 10, "", days[0]))
+    (mut fields).push(typed("Last day", 10, "blank: one day", days[1]))
+    (mut fields).push(typed("Time", 11, "blank: all day", time))
     let repeats = "none week month year"
     (mut fields).push(Field {
         label: "Repeats",
         hint: "Space: week month year",
         width: 5,
         choices: repeats,
-        start: "none",
+        start: every,
     })
-    (mut fields).push(typed("Until", 10, "blank: no end", ""))
-    open_dialog("event", take fields)
+    (mut fields).push(typed("Until", 10, "blank: no end", until))
+    open_dialog("event", heading, take fields)
+}
+
+/// The new-event dialog, on the day numbered `day`.
+fn event_dialog(day: int) -> Dialog {
+    var days = List[str]()
+    (mut days).push(day_word(day))
+    (mut days).push("")
+    event_fields("New event", "", days, "", "none", "")
+}
+
+/// The dialog that edits event `e`, its fields holding what the event says.
+fn edit_event_dialog(e: Event) -> Dialog {
+    var days = List[str]()
+    (mut days).push(day_word(day_number(e.first)))
+    (mut days).push(
+        if day_number(e.last) == day_number(e.first) then "" else day_word(day_number(e.last)),
+    )
+    let time = if e.start < 0 then "" else time_text(e)
+    let every = if e.every == "" then "none" else e.every
+    let until = if e.every == "" || e.until == NEVER then "" else day_word(e.until)
+    var d = event_fields("Edit event", e.title, days, time, every, until)
+    d.old = e.text
+    d
+}
+
+/// The todo dialog with its fields holding `title` and `due`.
+fn todo_fields(heading: str, title: str, due: str) -> Dialog {
+    var fields = List[Field]()
+    (mut fields).push(typed("Title", 0, "", title))
+    (mut fields).push(typed("Due", 10, "blank: no date", due))
+    open_dialog("todo", heading, take fields)
 }
 
 /// The new-todo dialog.
 fn todo_dialog() -> Dialog {
+    todo_fields("New todo", "", "")
+}
+
+/// The dialog that edits todo `t`, done or not as it is.
+fn edit_todo_dialog(t: Todo) -> Dialog {
+    var d = todo_fields("Edit todo", t.title, if t.due < 0 then "" else day_word(t.due))
+    d.old = t.text
+    d.done = t.done
+    d
+}
+
+/// The dialog that asks before line `old` of `file` is deleted; `what`
+/// names it.
+fn delete_dialog(file: str, what: str, old: str) -> Dialog {
     var fields = List[Field]()
-    (mut fields).push(typed("Title", 0, "", ""))
-    (mut fields).push(typed("Due", 10, "blank: no date", ""))
-    open_dialog("todo", take fields)
+    var d = open_dialog("delete", "Delete", take fields)
+    d.file = file
+    d.old = old
+    d.message[0] = "Delete \"{what}\"? (y/N)"
+    d
 }
 
 /// Whether any field holds something other than what it started with.
@@ -175,14 +246,18 @@ fn edit(mut d: Dialog, k: keys.Key) {
     }
 }
 
-/// What key `k` does to the dialog. Ctrl-C quits cal. While the dialog
-/// asks to discard, `y` closes it and any other key goes back to it. Esc
+/// What key `k` does to the dialog. Ctrl-C quits cal. A dialog that asks
+/// to delete asks to be saved on `y` and closes on any other key. While a
+/// dialog asks to discard, `y` closes it and any other key goes back to it. Esc
 /// closes it, asking first when a field was changed; Enter asks to save;
 /// Tab and ↓ go to the next field, Shift-Tab and ↑ to the one before;
 /// anything else edits the field with the cursor.
 fn press(mut d: Dialog, k: keys.Key) -> int {
     if k.name == "ctrl" && k.text == "c" {
         return QUIT
+    }
+    if d.kind == "delete" {
+        return if k.name == "char" && (k.text == "y" || k.text == "Y") then SAVE else CLOSE
     }
     if d.asking {
         d.asking = false
@@ -319,7 +394,7 @@ fn check_todo(d: Dialog, today: int) -> Checked {
         return wrong(0, problem)
     }
     let title = d.texts[0].trim()
-    var line = "[ ]"
+    var line = if d.done then "[x]" else "[ ]"
     let due_word = d.texts[1].trim()
     if due_word != "" {
         let due = parse_day(due_word, today) else |_| {
@@ -349,14 +424,15 @@ fn draw_dialog(mut g: Grid, d: Dialog) {
     }
     let width = if g.width < 54 then g.width else 54
     let said = wrapped(d.message[0], width - 6)
-    let height = d.fields.len + 5 + said.len
+    let gap = if d.fields.len > 0 then 1 else 0
+    let height = d.fields.len + 4 + gap + said.len
     let left = (g.width - width) / 2
     let top = (g.height - height) / 2
     let blank = " ".repeat(width)
     for r in top..top + height {
         put_text(mut g, r, left, blank, PLAIN)
     }
-    draw_box(mut g, top, left, height, width, if d.kind == "event" then "New event" else "New todo")
+    draw_box(mut g, top, left, height, width, d.heading)
     for k in 0..d.fields.len {
         let row = top + 2 + k
         put_text(mut g, row, left + 3, d.fields[k].label, PLAIN)
@@ -377,7 +453,12 @@ fn draw_dialog(mut g: Grid, d: Dialog) {
         put_text(mut g, row, left + 13 + cells, "]  {d.fields[k].hint}", PLAIN)
     }
     for k in 0..said.len {
-        put_text(mut g, top + d.fields.len + 3 + k, left + 3, said[k], PLAIN)
+        put_text(mut g, top + 2 + d.fields.len + gap + k, left + 3, said[k], PLAIN)
     }
-    put_text(mut g, top + height - 2, left + 3, "Tab next  Enter save  Esc cancel", PLAIN)
+    let keys_line = if d.kind == "delete" {
+        "y deletes it  any other key keeps it"
+    } else {
+        "Tab next  Enter save  Esc cancel"
+    }
+    put_text(mut g, top + height - 2, left + 3, keys_line, PLAIN)
 }

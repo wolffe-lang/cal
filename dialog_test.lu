@@ -179,3 +179,45 @@ fn test_a_long_message_wraps_inside_the_box() {
     assert(g.cells[15 * 80 + 66].ch == '┘')
     assert(g.cells[12 * 80 + 66].ch == '│' && g.cells[13 * 80 + 66].ch == '│')
 }
+
+fn test_an_event_is_edited_as_it_reads() {
+    var why = ""
+    let e = parse_event(
+        "2026-11-10   14:00-15:30   every week until 2027-01-01 dentist",
+        4,
+        mut why,
+    ) else |_| {
+        assert(false)
+        return
+    }
+    let d = edit_event_dialog(e)
+    assert(
+        d.heading == "Edit event" &&
+            d.old == "2026-11-10   14:00-15:30   every week until 2027-01-01 dentist",
+    )
+    assert(d.texts[0] == "dentist" && d.texts[1] == "2026-11-10" && d.texts[2] == "")
+    assert(d.texts[3] == "14:00-15:30" && d.texts[4] == "week" && d.texts[5] == "2027-01-01")
+    assert(!changed(d))
+    assert(check_event(d).line == "2026-11-10 14:00-15:30 every week until 2027-01-01 dentist")
+}
+
+fn test_a_done_todo_stays_done_when_edited() {
+    var why = ""
+    let t = parse_todo("[x] 2026-11-09 call the bank", 2, mut why) else |_| {
+        assert(false)
+        return
+    }
+    var d = edit_todo_dialog(t)
+    assert(d.texts[0] == "call the bank" && d.texts[1] == "2026-11-09")
+    d.texts[1] = ""
+    assert(check_todo(d, 0).line == "[x] call the bank")
+}
+
+fn test_delete_asks_and_y_answers() {
+    var d = delete_dialog("events", "dentist", "2026-11-10 dentist")
+    assert(d.message[0] == "Delete \"dentist\"? (y/N)")
+    assert(press(mut d, key("char", "y")) == SAVE)
+    assert(press(mut d, key("char", "n")) == CLOSE)
+    assert(press(mut d, key("enter", "")) == CLOSE)
+    assert(press(mut d, key("ctrl", "c")) == QUIT)
+}
