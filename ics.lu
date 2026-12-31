@@ -124,3 +124,32 @@ fn rrule(e: Event) -> str {
     let until = if e.start < 0 then ics_date(last) else ics_time(last, e.start)
     "RRULE:FREQ={freq};UNTIL={until}"
 }
+
+/// The content lines of one event (§3.6.1), unfolded. An all-day event's
+/// DTEND is the day after its last day, which the event does not include.
+/// A timed one ends at its end time, the next day when that is earlier
+/// than the start (22:00-01:00), and has no DTEND when it gives no end.
+fn vevent_lines(e: Event, uid: str, stamp: str) -> List[str] {
+    var lines = List[str]()
+    (mut lines).push("BEGIN:VEVENT")
+    (mut lines).push("UID:{uid}")
+    (mut lines).push("DTSTAMP:{stamp}")
+    if e.start < 0 {
+        (mut lines).push("DTSTART;VALUE=DATE:{ics_date(e.first)}")
+        (mut lines).push("DTEND;VALUE=DATE:{ics_date(date_of(day_number(e.last) + 1))}")
+    } else {
+        (mut lines).push("DTSTART:{ics_time(e.first, e.start)}")
+        if e.end > e.start {
+            (mut lines).push("DTEND:{ics_time(e.first, e.end)}")
+        } else if e.end >= 0 && e.end < e.start {
+            (mut lines).push("DTEND:{ics_time(date_of(day_number(e.first) + 1), e.end)}")
+        }
+    }
+    let rule = rrule(e)
+    if rule != "" {
+        (mut lines).push(rule)
+    }
+    (mut lines).push("SUMMARY:{ics_text(e.title)}")
+    (mut lines).push("END:VEVENT")
+    lines
+}
