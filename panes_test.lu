@@ -1,0 +1,33 @@
+//! member: false
+//! Tests for panes.lu: the layout from the size, wrapping, scrolling.
+
+fn test_the_layout_from_the_size() {
+    let small = panes_for(80, 24)
+    assert(small.across == 1 && small.rows == 1 && small.agenda_left == 30 && small.todo_top == 10)
+    let wide = panes_for(160, 40)
+    assert(wide.across == 3 && wide.rows == 3 && wide.agenda_left == 90 && wide.todo_top == 28)
+    let huge = panes_for(400, 100)
+    assert(huge.across == 4 && huge.rows == 4)
+    let least = panes_for(52, 15)
+    assert(least.across == 1 && least.rows == 1 && least.todo_top == 10)
+}
+
+fn test_wrapping_never_cuts() {
+    let lines = wrapped("call the garage about the brakes", 12)
+    assert(lines.len == 3)
+    assert(lines[0] == "call the" && lines[1] == "garage about" && lines[2] == "the brakes")
+    let long = wrapped("Donaudampfschifffahrt ok", 8)
+    assert(long[0] == "Donaudam" && long[1] == "pfschiff" && long[2] == "fahrt ok")
+    let accents = wrapped("café crème", 5)
+    assert(accents[0] == "café" && accents[1] == "crème")
+    assert(wrapped("", 10).len == 1)
+}
+
+fn test_scrolling_by_whole_rows() {
+    let p = panes_for(160, 40)
+    let nov = 2026 * 12 + 10
+    assert(first_month_shown(nov, nov, p) == nov)
+    assert(first_month_shown(nov, nov + 8, p) == nov)
+    assert(first_month_shown(nov, nov + 9, p) == nov + 3)
+    assert(first_month_shown(nov, nov - 1, p) == nov - 3)
+}
