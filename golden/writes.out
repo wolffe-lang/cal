@@ -14,6 +14,8 @@ Fri 2026-11-13
     2  all day      buy stamps
 Sat 2026-11-14
     4  all day      Ada's party
+cal list: at most one date or run of dates, not 2 words
+exit 2
 removed line 2: 2026-11-13 buy stamps
 cal rm: writes.tmp/events has no line 9
 exit 2

@@ -14,6 +14,7 @@ printf '2026-13-01 kept as it is\n' >> writes.tmp/events
 
 ./cal add 2026-11-14 Ada\'s party
 ./cal list 2026-11-12..2026-11-14
+./cal list 2026-11-12 2026-11-14; echo "exit $?"
 ./cal rm 2
 ./cal rm 9; echo "exit $?"
 ./cal rm x; echo "exit $?"

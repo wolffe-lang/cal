@@ -102,6 +102,7 @@ fn list_command(words: List[str], today: Date) -> int {
 
 	if words.len > 1 {
 		eprint("cal list: at most one date or run of dates, not {words.len} words")
+		return 2
 	}
 
 	if words.len == 1 {
