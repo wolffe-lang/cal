@@ -60,3 +60,40 @@ fn test_a_held_lock_is_busy() {
     fs.remove_dir_all(place.dir) else |_| {}
 }
 
+
+fn test_a_line_is_changed_and_deleted_by_its_text() {
+    let place = Place { dir: "change-test.tmp", shown: "change-test.tmp" }
+    fs.remove_dir_all(place.dir) else |_| {}
+    var why = ""
+    make_place(place, mut why) else |_| {
+        assert(false)
+    }
+    var lines = List[str]()
+    (mut lines).push("2026-11-10 standup")
+    (mut lines).push("2026-11-12 dentist\r")
+    (mut lines).push("2026-11-14 party")
+    replace_file(place, "events", lines, mut why) else |_| {
+        assert(false)
+    }
+    let changed = change_line(
+        place,
+        "events",
+        "2026-11-12 dentist",
+        "2026-11-12 09:00 dentist",
+        mut why,
+    ) else -1
+    assert(changed == 2)
+    let deleted = change_line(place, "events", "2026-11-10 standup", "", mut why) else -1
+    assert(deleted == 1)
+    let text = file_text(place, "events", mut why) else "?"
+    assert(text == "2026-11-12 09:00 dentist\n2026-11-14 party\n")
+    let gone = change_line(place, "events", "2026-11-10 standup", "", mut why) else -1
+    assert(gone == -1)
+    assert(
+        why ==
+            "change-test.tmp/events no longer has that line (another program changed it); nothing was changed",
+    )
+    let again = add_line(place, "events", "2026-11-20 train", mut why) else -1
+    assert(again == 3)
+    fs.remove_dir_all(place.dir) else |_| {}
+}

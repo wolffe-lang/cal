@@ -160,3 +160,44 @@ fn add_line(place: Place, name: str, line: str, mut why: str) -> int ! {failed} 
     fs.close(take lock) else |_| {}
     lines.len
 }
+
+/// Put `new` in place of the line of the store's file `name` that reads
+/// `old` (or take that line out when `new` is ""), under the lock, and
+/// answer the line's number. The line is found by its text, so a line that
+/// another program moved is still found; the `gone` row says another
+/// program changed it or took it out, and nothing was changed.
+fn change_line(place: Place, name: str, old: str, new: str, mut why: str) -> int ! {gone, failed} {
+    var lock = take_lock(place, mut why) else |_| {
+        return failed
+    }
+    let text = file_text(place, name, mut why) else |_| {
+        fs.close(take lock) else |_| {}
+        return failed
+    }
+    let lines = split_lines(text)
+    var at = -1
+    for k in 0..lines.len {
+        if at < 0 && (lines[k] == old || lines[k] == "{old}\r") {
+            at = k
+        }
+    }
+    if at < 0 {
+        fs.close(take lock) else |_| {}
+        why = "{place.shown}/{name} no longer has that line (another program changed it); nothing was changed"
+        return gone
+    }
+    var kept = List[str]()
+    for k in 0..lines.len {
+        if k != at {
+            (mut kept).push(lines[k])
+        } else if new != "" {
+            (mut kept).push(new)
+        }
+    }
+    replace_file(place, name, kept, mut why) else |_| {
+        fs.close(take lock) else |_| {}
+        return failed
+    }
+    fs.close(take lock) else |_| {}
+    at + 1
+}
