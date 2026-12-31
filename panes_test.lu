@@ -31,3 +31,85 @@ fn test_scrolling_by_whole_rows() {
     assert(first_month_shown(nov, nov + 9, p) == nov + 3)
     assert(first_month_shown(nov, nov - 1, p) == nov - 3)
 }
+
+fn view_on(cursor: int) -> View {
+    View {
+        cursor: cursor,
+        today: cursor,
+        first: 0,
+        first_shown: -1,
+        focus: CALENDAR,
+        pick: -1,
+        todo_pick: -1,
+        helping: false,
+        colour: true,
+        mem: false,
+    }
+}
+
+fn event(text: str) -> Event {
+    var why = ""
+    let e = parse_event(text, 1, mut why) else |_| {
+        print("unreadable: {why}")
+        assert(false)
+        return Event {
+            line: 0,
+            text: "",
+            first: Date { year: 1, month: 1, day: 1 },
+            last: Date { year: 1, month: 1, day: 1 },
+            start: -1,
+            end: -1,
+            every: "",
+            until: NEVER,
+            title: "",
+        }
+    }
+    e
+}
+
+fn test_the_agenda_lines_in_order() {
+    let today = day_number(Date { year: 2026, month: 11, day: 10 })
+    var events = List[Event]()
+    (mut events).push(event("2026-11-12 14:00 dentist"))
+    (mut events).push(event("2026-11-10 14:00 dentist"))
+    (mut events).push(event("2026-11-10 09:00 standup"))
+    (mut events).push(event("2026-11-10 holiday"))
+    (mut events).push(event("2026-12-01 too far"))
+    let entries = agenda_entries(events, today)
+    assert(entries.len == 4)
+    assert(entries[0].event == 3 && entries[1].event == 2 && entries[2].event == 1)
+    assert(entries[3].event == 0 && entries[3].day == today + 2)
+    assert(busy_day_before(events, today + 2) == today)
+    assert(busy_day_before(events, today) == -1)
+}
+
+fn test_the_key_bar_fits() {
+    let all = "←→↑↓ hjkl move  Enter agenda  a event  n todo  Tab pane  [ ] month  {{ }} year  t today  ? help  q quits"
+    assert(key_bar(CALENDAR, 200) == all)
+    assert(key_bar(CALENDAR, 52) == "←→↑↓ hjkl move  Enter agenda  ? help  q quits")
+    assert(
+        key_bar(TODOS, 80) ==
+            "↑↓ choose  Space done  Enter edit  x delete  Esc back  Tab pane  ? help  q quits",
+    )
+    assert(key_bar(AGENDA, 10) == "? help  q quits")
+    assert(fitted("a status line", 20) == "a status line")
+    assert(fitted("a status line", 8) == "a statu…")
+}
+
+fn test_weekends_are_dim_and_the_focus_shows() {
+    assert(weekend_look(0, 0) == DIM && weekend_look(0, 6) == DIM && weekend_look(0, 3) == PLAIN)
+    assert(weekend_look(1, 5) == DIM && weekend_look(1, 6) == DIM && weekend_look(1, 0) == PLAIN)
+    var v = view_on(0)
+    assert(frame_look(v, CALENDAR) == CYAN && frame_look(v, AGENDA) == PLAIN)
+    v.colour = false
+    assert(frame_look(v, CALENDAR) == PLAIN)
+}
+
+fn test_the_help_fits_the_smallest_window() {
+    var g = blank_grid(52, 15)
+    draw_help(mut g)
+    for r in 1..13 {
+        assert(g.cells[r * 52 + 2].ch == '│' && g.cells[r * 52 + 49].ch == '│')
+    }
+    assert(g.cells[2].ch == '┌' && g.cells[13 * 52 + 49].ch == '┘')
+}

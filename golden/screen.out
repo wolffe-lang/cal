@@ -18,3 +18,11 @@ PASS cal-screen resize with a dialog open
 PASS cal-screen Ctrl-C with a dialog open restored
 PASS cal-screen trap with a dialog open restored
 PASS cal-screen the store holds exactly what was added
+PASS cal-screen help opens and q only closes it
+PASS cal-screen focus goes round the panes in colour
+PASS cal-screen NO_COLOR writes no colour
+PASS cal-screen event edited from the agenda
+PASS cal-screen event deleted after asking
+PASS cal-screen todos ticked, edited and deleted
+PASS cal-screen narrow key bar keeps help and quit
+PASS cal-screen the store holds exactly what the keys did

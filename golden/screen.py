@@ -492,6 +492,118 @@ def dialogs(cal, cwd, env):
     print("PASS cal-screen the store holds exactly what was added", flush=True)
 
 
+def focus_and_edits(cal, cwd, env):
+    """The help, the focus and the colour, then editing, deleting and ticking
+    from the agenda and the todos, in a fresh copy of the test calendar."""
+    store = Path(cwd) / "screen.tmp"
+    shutil.rmtree(store, ignore_errors=True)
+    store.mkdir()
+    for name in ("events", "todos"):
+        shutil.copyfile(STORE / name, store / name)
+    fixed = ["-i", "-d", "2026-11-10"]
+
+    def run(size=(24, 80), **extra):
+        return terminal(cal, fixed, cwd, env, size=size, CAL_DIR=str(store), **extra)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"?")
+        tty.shows("Help: any key closes it")
+        tty.send(b"q")
+        tty.gone("Help")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen help opens and q only closes it", flush=True)
+
+    with run() as tty:
+        tty.expect("\x1b[36m┌".encode())
+        tty.expect(b"\x1b[2m")
+        tty.send(b"\t")
+        tty.shows("Enter edit")
+        tty.send(b"\t")
+        tty.shows("Space done")
+        tty.send(b"\t")
+        tty.shows("Enter agenda")
+        tty.send(b"\r")
+        tty.shows("Enter edit")
+        tty.send(b"\x1b")
+        tty.shows("Enter agenda")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen focus goes round the panes in colour", flush=True)
+
+    with run(NO_COLOR="1") as tty:
+        tty.started()
+        tty.send(b"q")
+        tty.restored()
+    need(b"\x1b[36m" not in tty.log, "NO_COLOR did not stop the colour")
+    print("PASS cal-screen NO_COLOR writes no colour", flush=True)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"\r")
+        tty.send(b"\r")
+        tty.shows("Edit event")
+        tty.send(b" meeting\r")
+        tty.gone("Edit event")
+        tty.shows("changed events line 2")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen event edited from the agenda", flush=True)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"\rj")
+        tty.send(b"x")
+        tty.shows('Delete "dentist"? (y/N)')
+        tty.send(b"n")
+        tty.gone("Delete")
+        tty.send(b"x")
+        tty.shows("Delete")
+        tty.send(b"y")
+        tty.gone("Delete")
+        tty.shows("deleted events line 3")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen event deleted after asking", flush=True)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"\t\t")
+        tty.send(b" ")
+        tty.shows("todos line 1 done")
+        tty.send(b" ")
+        tty.shows("todos line 1 not done")
+        tty.send(b"j\r")
+        tty.shows("Edit todo")
+        tty.send(b"\x1b")
+        tty.gone("Edit todo")
+        tty.send(b"jx")
+        tty.shows("Delete")
+        tty.send(b"y")
+        tty.shows("deleted todos line 3")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen todos ticked, edited and deleted", flush=True)
+
+    with run(size=(15, 52)) as tty:
+        tty.expect(ENTER)
+        tty.shows("Enter agenda  ? help  q quits")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen narrow key bar keeps help and quit", flush=True)
+
+    events = (store / "events").read_bytes().decode().split("\n")[:3]
+    need(events == ["# ~/.cal/events: one event a line. Edit freely; cal keeps lines it can't read.",
+                    "2026-11-10 09:00-09:30 standup meeting",
+                    "2026-11-12 09:00 call the garage about the brakes and the winter tyres"],
+         f"events after editing and deleting: {events!r}")
+    todos = (store / "todos").read_bytes().decode()
+    need(todos == "[ ] buy stamps\n[ ] 2026-11-15 renew passport\n[] no space in the box\n"
+         "[ ] 2026-11-31 a due date that isn't one\n", f"todos after ticking and deleting: {todos!r}")
+    print("PASS cal-screen the store holds exactly what the keys did", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cal", type=Path)
@@ -503,6 +615,7 @@ def main():
                        PATH=os.defpath, SHELL="/bin/sh")
             witnesses(args.cal.resolve(), root, env)
             dialogs(args.cal.resolve(), root, env)
+            focus_and_edits(args.cal.resolve(), root, env)
     except (NoWitness, OSError, subprocess.SubprocessError) as error:
         sys.exit(f"FAIL cal-screen: {error}")
 

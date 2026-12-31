@@ -8,25 +8,19 @@ use tty
 /// with the cursor, written with its attributes, and cleared to its end.
 fn screen_bytes(g: Grid) -> List[byte] {
     var out = List[byte]()
-
     for r in 0..g.height {
         push_text(mut out, "\x1b[{r + 1};1H")
         var attr = PLAIN
-
         for c in 0..g.width {
             let i = r * g.width + c
-
             if g.cells[i].attr != attr {
                 push_text(mut out, switch_text(attr, g.cells[i].attr))
                 attr = g.cells[i].attr
             }
-
             push_char(mut out, g.cells[i].ch)
         }
-
         push_text(mut out, "\x1b[0m\x1b[K")
     }
-
     out
 }
 
@@ -83,43 +77,33 @@ fn status_of(s: Shown) -> str {
 /// back or forward, or to `today` (day numbers). Any other key leaves it.
 fn moved(cursor: int, k: keys.Key, today: int) -> int {
     let name = if k.name == "char" then k.text else k.name
-
     if name == "left" || name == "h" {
         return cursor - 1
     }
-
     if name == "right" || name == "l" {
         return cursor + 1
     }
-
     if name == "up" || name == "k" {
         return cursor - 7
     }
-
     if name == "down" || name == "j" {
         return cursor + 7
     }
-
     if name == "[" || name == "page_up" {
         return day_number(shift_months(date_of(cursor), -1))
     }
-
     if name == "]" || name == "page_down" {
         return day_number(shift_months(date_of(cursor), 1))
     }
-
     if name == "{{" {
         return day_number(shift_months(date_of(cursor), -12))
     }
-
     if name == "}}" {
         return day_number(shift_months(date_of(cursor), 12))
     }
-
     if name == "t" {
         return today
     }
-
     cursor
 }
 
@@ -127,16 +111,161 @@ fn moved(cursor: int, k: keys.Key, today: int) -> int {
 fn clamped(cursor: int) -> int {
     let first = day_number(Date { year: 1, month: 1, day: 1 })
     let last = day_number(Date { year: 9999, month: 12, day: 31 })
-
     if cursor < first then first else if cursor > last then last else cursor
 }
 
-/// What a turn can ask the loop to do after it: nothing, or open a dialog.
+/// What a turn can ask the loop to do after it: nothing, open a dialog to
+/// add, edit or delete an event or a todo, or mark a todo done or not.
 const NO_DIALOG: int = 0
 
 const EVENT_DIALOG: int = 1
 
 const TODO_DIALOG: int = 2
+
+const EDIT_EVENT: int = 3
+
+const EDIT_TODO: int = 4
+
+const DELETE_EVENT: int = 5
+
+const DELETE_TODO: int = 6
+
+const TOGGLE_TODO: int = 7
+
+/// What a turn asks of the loop: an action, and the event or todo it is
+/// for (its place in the store's list), both scalars.
+struct Ask {
+    action: int,
+    target: int,
+}
+
+/// What key `k` does on the screen, with `store` shown and `entries` the
+/// agenda's lines: it moves the cursor, the focus or the chosen line in
+/// `v`, shows or hides the help, or asks the loop for something (quitting
+/// is the caller's).
+fn on_key(mut v: View, k: keys.Key, store: Shown, entries: List[Entry]) -> Ask {
+    let none = Ask { action: NO_DIALOG, target: -1 }
+    let name = if k.name == "char" then k.text else k.name
+    if v.helping {
+        v.helping = false
+        return none
+    }
+    if name == "?" {
+        v.helping = true
+        return none
+    }
+    if name == "n" {
+        return Ask { action: TODO_DIALOG, target: -1 }
+    }
+    if name == "a" {
+        return Ask { action: EVENT_DIALOG, target: -1 }
+    }
+    if name == "tab" || name == "back_tab" {
+        let step = if name == "tab" then 1 else 2
+        focus_on(mut v, (v.focus + step) % 3, store, entries)
+        return none
+    }
+    if name == "escape" {
+        v.focus = CALENDAR
+        return none
+    }
+    if v.focus == CALENDAR {
+        if name == "enter" {
+            focus_on(mut v, AGENDA, store, entries)
+            return none
+        }
+        v.cursor = clamped(moved(v.cursor, k, v.today))
+        return none
+    }
+    if v.focus == AGENDA {
+        if v.pick < 0 {
+            return none
+        }
+        if name == "down" || name == "j" {
+            if v.pick + 1 < entries.len {
+                let day = entries[v.pick + 1].day
+                if day != v.cursor {
+                    v.pick = v.pick + 1 - first_on(entries, day)
+                    v.cursor = day
+                } else {
+                    v.pick += 1
+                }
+            }
+        } else if name == "up" || name == "k" {
+            if v.pick > 0 {
+                v.pick -= 1
+            } else {
+                let day = busy_day_before(store.events, v.cursor)
+                if day >= 0 {
+                    v.pick = last_on(agenda_entries(store.events, day), day)
+                    v.cursor = day
+                }
+            }
+        } else if name == "enter" {
+            return Ask { action: EDIT_EVENT, target: entries[v.pick].event }
+        } else if name == "x" {
+            return Ask { action: DELETE_EVENT, target: entries[v.pick].event }
+        }
+        return none
+    }
+    if v.todo_pick < 0 {
+        return none
+    }
+    if name == "down" || name == "j" {
+        if v.todo_pick + 1 < store.todos.len {
+            v.todo_pick += 1
+        }
+    } else if name == "up" || name == "k" {
+        if v.todo_pick > 0 {
+            v.todo_pick -= 1
+        }
+    } else if name == "enter" {
+        return Ask { action: EDIT_TODO, target: v.todo_pick }
+    } else if name == "x" {
+        return Ask { action: DELETE_TODO, target: v.todo_pick }
+    } else if name == " " {
+        return Ask { action: TOGGLE_TODO, target: v.todo_pick }
+    }
+    none
+}
+
+/// Where the first of day `day`'s lines is in `entries`.
+fn first_on(entries: List[Entry], day: int) -> int {
+    for k in 0..entries.len {
+        if entries[k].day == day {
+            return k
+        }
+    }
+    0
+}
+
+/// Where the last of day `day`'s lines is in `entries`.
+fn last_on(entries: List[Entry], day: int) -> int {
+    var last = 0
+    for k in 0..entries.len {
+        if entries[k].day == day {
+            last = k
+        }
+    }
+    last
+}
+
+/// Give pane `pane` the focus, choosing its first line: in the agenda, the
+/// first event from the cursor's day on (and the cursor goes to its day);
+/// none when the pane has nothing to choose.
+fn focus_on(mut v: View, pane: int, store: Shown, entries: List[Entry]) {
+    v.focus = pane
+    if pane == AGENDA {
+        v.pick = if entries.len > 0 then 0 else -1
+        if entries.len > 0 {
+            v.cursor = entries[0].day
+        }
+    } else if pane == TODOS {
+        if v.todo_pick < 0 || v.todo_pick >= store.todos.len {
+            v.todo_pick = if store.todos.len > 0 then 0 else -1
+        }
+    }
+}
 
 /// Wait until there is something to do. Bytes already in `ahead` (keys
 /// typed ahead) are there at once; otherwise wait for the terminal and add
@@ -189,50 +318,93 @@ fn next_key(mut ahead: List[byte]) -> keys.Key {
     k
 }
 
-/// The panes at the window's size now, with the cursor on day `cursor`.
-/// `first_shown` is the first month shown (-1 before the first frame); it
-/// moves by whole rows of boxes so that the cursor's month is shown.
-fn screen_now(store: Shown, cursor: int, today: int, first: int, mut first_shown: int) -> Grid {
+/// The panes at the window's size now, for the view `v`. The first month
+/// shown (-1 before the first frame) moves by whole rows of boxes so that
+/// the cursor's month is shown. With `v.mem`, the status line starts with
+/// the bytes the live regions hold, the ledger a program can read itself.
+fn screen_now(store: Shown, mut v: View) -> Grid {
     let (rows, columns) = tty.size()
     let p = panes_for(columns, rows)
-    let c = date_of(cursor)
+    let c = date_of(v.cursor)
     let cursor_month = c.year * 12 + c.month - 1
-    if first_shown < 0 {
-        first_shown = cursor_month
+    if v.first_shown < 0 {
+        v.first_shown = cursor_month
     }
-    first_shown = first_month_shown(first_shown, cursor_month, p)
-    draw_panes(p, first_shown, cursor, today, first, store.events, store.todos, status_of(store))
+    v.first_shown = first_month_shown(v.first_shown, cursor_month, p)
+    let status = status_of(store)
+    let shown = if v.mem then "regions {live_region_bytes()} bytes · {status}" else status
+    draw_panes(p, v, store.events, store.todos, shown)
 }
 
-/// What a dialog did: the number of the line it added to the file `file`
-/// ("" when it added nothing), and whether cal is to quit.
+/// What a dialog did: what it changed, for the status line ("" when it
+/// changed nothing), and whether cal is to quit.
 struct Answer {
-    file: str,
-    line: int,
+    said: str,
     quit: bool,
 }
 
-/// Run a dialog over the screen until it is saved or closed: a loop of
-/// its own, each key in a region of its own. The key's region decides
-/// (`did`); the dialog acts after it, checking and saving. `shown` is what
-/// the screen shows and `ahead` the keys typed ahead, both kept up to date.
+/// The dialog `ask` opens: a new event on the cursor's day or a new todo,
+/// or the event or todo it names, to edit or delete.
+fn dialog_for(ask: Ask, store: Shown, cursor: int) -> Dialog {
+    if ask.action == EDIT_EVENT {
+        return edit_event_dialog(store.events[ask.target])
+    }
+    if ask.action == EDIT_TODO {
+        return edit_todo_dialog(store.todos[ask.target])
+    }
+    if ask.action == DELETE_EVENT {
+        return delete_dialog(
+            "events",
+            store.events[ask.target].title,
+            store.events[ask.target].text,
+        )
+    }
+    if ask.action == DELETE_TODO {
+        return delete_dialog("todos", store.todos[ask.target].title, store.todos[ask.target].text)
+    }
+    if ask.action == TODO_DIALOG then todo_dialog() else event_dialog(cursor)
+}
+
+/// Add, change or delete a line of `d.file`, under the lock: `line` is the
+/// new text ("" to delete). Answers what was done, for the status line, or
+/// the `failed` row with why in `why`.
+fn save_dialog(d: Dialog, line: str, mut why: str) -> str ! {failed} {
+    let place = store_place() else |_| {
+        why = "HOME is not set, so there is no ~/.cal (set CAL_DIR)"
+        return failed
+    }
+    if d.old == "" {
+        let number = add_line(place, d.file, line, mut why) else |_| {
+            return failed
+        }
+        return "added {d.file} line {number}"
+    }
+    let number = change_line(place, d.file, d.old, line, mut why) else |_| {
+        return failed
+    }
+    if line == "" then "deleted {d.file} line {number}" else "changed {d.file} line {number}"
+}
+
+/// Run the dialog `ask` opens over the screen until it is saved or closed:
+/// a loop of its own, each key in a region of its own. The key's region
+/// decides (`did`); the dialog acts after it, checking and saving. `shown`
+/// is what the screen shows and `ahead` the keys typed ahead, both kept up
+/// to date.
 fn run_dialog(
-    kind: int,
+    ask: Ask,
     store: Shown,
-    cursor: int,
-    today: int,
-    first: int,
-    first_shown: int,
+    view: View,
     mut shown: Grid,
     mut ahead: List[byte],
 ) -> Answer {
-    var d = if kind == EVENT_DIALOG then event_dialog(cursor) else todo_dialog()
+    var d = dialog_for(ask, store, view.cursor)
     let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
-    var top = first_shown
+    var v = copy view
+    v.helping = false
     while true {
         var did = STAY
         region key {
-            var next = screen_now(store, cursor, today, first, mut top)
+            var next = screen_now(store, mut v)
             draw_dialog(mut next, d)
             tty.write(diff_bytes(shown, next)) else |_| {
                 did = QUIT
@@ -254,40 +426,64 @@ fn run_dialog(
             }
         }
         if did == QUIT {
-            return Answer { file: "", line: 0, quit: true }
+            return Answer { said: "", quit: true }
         }
         if did == CLOSE {
-            return Answer { file: "", line: 0, quit: false }
+            return Answer { said: "", quit: false }
         }
         if did == SAVE {
-            let checked = if kind == EVENT_DIALOG then check_event(d) else check_todo(d, today)
-            if checked.field >= 0 {
-                d.focus = checked.field
-                d.message[0] = checked.why
-                continue
+            var line = ""
+            if d.kind != "delete" {
+                let checked = if d.kind == "event" {
+                    check_event(d)
+                } else {
+                    check_todo(d, view.today)
+                }
+                if checked.field >= 0 {
+                    d.focus = checked.field
+                    d.message[0] = checked.why
+                    continue
+                }
+                line = checked.line
             }
-            let file = if kind == EVENT_DIALOG then "events" else "todos"
             var why = ""
-            let place = store_place() else |_| {
-                d.message[0] = "HOME is not set, so there is no ~/.cal (set CAL_DIR)"
-                continue
-            }
-            let number = add_line(place, file, checked.line, mut why) else |_| {
+            let said = save_dialog(d, line, mut why) else |_| {
                 d.message[0] = why
                 continue
             }
-            return Answer { file: file, line: number, quit: false }
+            return Answer { said: said, quit: false }
         }
     }
-    Answer { file: "", line: 0, quit: true }
+    Answer { said: "", quit: true }
+}
+
+/// Mark todo `t` done, or not done, in the todos file, under the lock, by
+/// its text. Answers what was done, for the status line.
+fn toggle_todo(t: Todo) -> str {
+    let place = store_place() else |_| {
+        return "HOME is not set, so there is no ~/.cal (set CAL_DIR)"
+    }
+    let at = t.text.find("[") else 0
+    let mark = if t.done then "[ ]" else "[x]"
+    var why = ""
+    let number = change_line(
+        place,
+        "todos",
+        t.text,
+        "{t.text[..at]}{mark}{t.text[at + 3..]}",
+        mut why,
+    ) else |_| {
+        return why
+    }
+    if t.done then "todos line {number} not done" else "todos line {number} done"
 }
 
 /// `cal -i`: take the terminal, show the calendar, and give the terminal
 /// back on `q`, Ctrl-C or any other way out. Each reading of the store is
-/// a region of its own, read again after every save. Inside it, each wake
-/// of the loop is a turn in a region of its own; a turn that opens a
-/// dialog only says so, and the loop runs the dialog after it, in a region
-/// of the dialog's own. Answers the exit status.
+/// a region of its own, read again after every change. Inside it, each
+/// wake of the loop is a turn in a region of its own; a turn that asks for
+/// a dialog or a change only says so, and the loop acts after it, the
+/// dialog in a region of its own. Answers the exit status.
 fn screen_command(today: Date, first: int) -> int {
     if !(os_isatty(0) else false) || !(os_isatty(1) else false) {
         eprint("cal -i: standard input and output must be a terminal")
@@ -303,11 +499,20 @@ fn screen_command(today: Date, first: int) -> int {
         return 1
     }
     let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
-    let today_number = day_number(today)
-    var cursor = today_number
+    var view = View {
+        cursor: day_number(today),
+        today: day_number(today),
+        first: first,
+        first_shown: -1,
+        focus: CALENDAR,
+        pick: -1,
+        todo_pick: -1,
+        helping: false,
+        colour: (env.get("NO_COLOR") else "") == "",
+        mem: (env.get("CAL_DEBUG") else "") == "mem",
+    }
     var running = true
     var shown = blank_grid(0, 0)
-    var first_shown = -1
     var ahead = List[byte]()
     var said = ""
     while running {
@@ -316,11 +521,21 @@ fn screen_command(today: Date, first: int) -> int {
             if said != "" && store.place != "" {
                 store.note = said
             }
+            if view.todo_pick >= store.todos.len {
+                view.todo_pick = store.todos.len - 1
+            }
             var changed = false
             while running && !changed {
                 var action = NO_DIALOG
+                var target = -1
                 region turn {
-                    let next = screen_now(store, cursor, today_number, first, mut first_shown)
+                    if view.focus == AGENDA {
+                        let entries = agenda_entries(store.events, view.cursor)
+                        if view.pick >= entries.len {
+                            view.pick = entries.len - 1
+                        }
+                    }
+                    let next = screen_now(store, mut view)
                     tty.write(diff_bytes(shown, next)) else |_| {
                         running = false
                     }
@@ -331,7 +546,11 @@ fn screen_command(today: Date, first: int) -> int {
                     }
                     while running && action == NO_DIALOG && ahead.len > 0 {
                         let k = next_key(mut ahead)
-                        if k.name == "char" && k.text == "q" || k.name == "ctrl" && k.text == "c" {
+                        if !view.helping &&
+                            (
+                                k.name == "char" && k.text == "q" ||
+                                    k.name == "ctrl" && k.text == "c"
+                            ) {
                             running = false
                         }
                         if k.name == "ctrl" && k.text == "l" {
@@ -341,32 +560,26 @@ fn screen_command(today: Date, first: int) -> int {
                             let none = List[int]()
                             print("{none[0]}")
                         }
-                        if k.name == "char" && k.text == "a" {
-                            action = EVENT_DIALOG
+                        if running {
+                            let entries = agenda_entries(store.events, view.cursor)
+                            let ask = on_key(mut view, k, store, entries)
+                            action = ask.action
+                            target = ask.target
                         }
-                        if k.name == "char" && k.text == "n" {
-                            action = TODO_DIALOG
-                        }
-                        cursor = clamped(moved(cursor, k, today_number))
                     }
                 }
-                if running && action != NO_DIALOG {
+                if running && action == TOGGLE_TODO {
+                    said = copy toggle_todo(store.todos[target])
+                    changed = true
+                } else if running && action != NO_DIALOG {
+                    let ask = Ask { action: action, target: target }
                     let answer = copy region dialog {
-                        run_dialog(
-                            action,
-                            store,
-                            cursor,
-                            today_number,
-                            first,
-                            first_shown,
-                            mut shown,
-                            mut ahead,
-                        )
+                        run_dialog(ask, store, view, mut shown, mut ahead)
                     }
                     if answer.quit {
                         running = false
-                    } else if answer.file != "" {
-                        said = copy "added {answer.file} line {answer.line}"
+                    } else if answer.said != "" {
+                        said = copy answer.said
                         changed = true
                     }
                 }

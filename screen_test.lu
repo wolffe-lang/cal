@@ -38,3 +38,72 @@ fn test_the_cursor_stays_in_the_calendar() {
     assert(clamped(day(1, 1, 1) - 1) == day(1, 1, 1))
     assert(clamped(day(9999, 12, 31) + 7) == day(9999, 12, 31))
 }
+fn store_of(events: List[str], todos: List[str]) -> Shown {
+    var es = List[Event]()
+    var ts = List[Todo]()
+    var why = ""
+    for k in 0..events.len {
+        let e = parse_event(events[k], k + 1, mut why) else |_| {
+            assert(false)
+            continue
+        }
+        (mut es).push(e)
+    }
+    for k in 0..todos.len {
+        let t = parse_todo(todos[k], k + 1, mut why) else |_| {
+            assert(false)
+            continue
+        }
+        (mut ts).push(t)
+    }
+    Shown { events: es, todos: ts, place: "test", unread: 0, note: "" }
+}
+
+fn test_keys_move_the_focus_and_choose() {
+    let today = day(2026, 11, 10)
+    var lines = List[str]()
+    (mut lines).push("2026-11-10 09:00 standup")
+    (mut lines).push("2026-11-10 14:00 dentist")
+    (mut lines).push("2026-11-12 party")
+    var todo_lines = List[str]()
+    (mut todo_lines).push("[ ] buy stamps")
+    (mut todo_lines).push("[x] call the bank")
+    let store = store_of(lines, todo_lines)
+    var v = View {
+        cursor: today,
+        today: today,
+        first: 0,
+        first_shown: -1,
+        focus: CALENDAR,
+        pick: -1,
+        todo_pick: -1,
+        helping: false,
+        colour: true,
+        mem: false,
+    }
+    let ask = on_key(mut v, key("enter", ""), store, agenda_entries(store.events, v.cursor))
+    assert(ask.action == NO_DIALOG && v.focus == AGENDA && v.pick == 0)
+    on_key(mut v, key("down", ""), store, agenda_entries(store.events, v.cursor))
+    assert(v.pick == 1 && v.cursor == today)
+    on_key(mut v, key("char", "j"), store, agenda_entries(store.events, v.cursor))
+    assert(v.pick == 0 && v.cursor == today + 2)
+    on_key(mut v, key("up", ""), store, agenda_entries(store.events, v.cursor))
+    assert(v.pick == 1 && v.cursor == today)
+    let edit = on_key(mut v, key("enter", ""), store, agenda_entries(store.events, v.cursor))
+    assert(edit.action == EDIT_EVENT && edit.target == 1)
+    let gone = on_key(mut v, key("char", "x"), store, agenda_entries(store.events, v.cursor))
+    assert(gone.action == DELETE_EVENT && gone.target == 1)
+    on_key(mut v, key("tab", ""), store, agenda_entries(store.events, v.cursor))
+    assert(v.focus == TODOS && v.todo_pick == 0)
+    on_key(mut v, key("down", ""), store, agenda_entries(store.events, v.cursor))
+    let toggle = on_key(mut v, key("char", " "), store, agenda_entries(store.events, v.cursor))
+    assert(toggle.action == TOGGLE_TODO && toggle.target == 1)
+    on_key(mut v, key("escape", ""), store, agenda_entries(store.events, v.cursor))
+    assert(v.focus == CALENDAR)
+    on_key(mut v, key("char", "?"), store, agenda_entries(store.events, v.cursor))
+    assert(v.helping)
+    on_key(mut v, key("char", "l"), store, agenda_entries(store.events, v.cursor))
+    assert(!v.helping && v.cursor == today)
+    let new = on_key(mut v, key("char", "a"), store, agenda_entries(store.events, v.cursor))
+    assert(new.action == EVENT_DIALOG)
+}

@@ -146,24 +146,39 @@ fn wrapped(text: str, width: int) -> List[str] {
     lines
 }
 
+/// Saturdays and Sundays are dim: `column` is a column of a week that
+/// starts on day `first` (0 Sunday).
+fn weekend_look(first: int, column: int) -> int {
+    let day = (first + column) % 7
+    if day == 0 || day == 6 then DIM else PLAIN
+}
+
 /// One month as a box: its days in cells of four columns, ` dd` and a `*`
-/// when the day has an event; the cursor's day reversed and today
-/// underlined.
+/// when the day has an event; the cursor's day reversed, today underlined,
+/// weekends dim.
 fn month_box(
     mut g: Grid,
     top: int,
     left: int,
     year: int,
     month: int,
-    cursor: int,
-    today: int,
-    first: int,
+    v: View,
     events: List[Event],
 ) {
-    draw_box(mut g, top, left, BOX_H, BOX_W, "{capitalized(month_name(month))} {year}")
+    let title = "{capitalized(month_name(month))} {year}"
+    pane_box(mut g, top, left, BOX_H, BOX_W, title, frame_look(v, CALENDAR), v.focus == CALENDAR)
+    let cursor = v.cursor
+    let today = v.today
+    let first = v.first
     let names = weekday_names(first)
     for k in 0..7 {
-        put_text(mut g, top + 1, left + 1 + k * 4, " {names[k * 3..k * 3 + 2]}", PLAIN)
+        put_text(
+            mut g,
+            top + 1,
+            left + 1 + k * 4,
+            " {names[k * 3..k * 3 + 2]}",
+            weekend_look(first, k),
+        )
     }
     let busy = busy_days(events, year, month)
     let cells = month_cells(year, month, first)
@@ -171,7 +186,7 @@ fn month_box(
         let d = cells[k]
         if d != 0 {
             let n = day_number(Date { year: year, month: month, day: d })
-            var attr = if n == cursor then REVERSE else PLAIN
+            var attr = if n == cursor then REVERSE else weekend_look(first, k % 7)
             if n == today {
                 attr += UNDERLINE
             }
@@ -181,28 +196,71 @@ fn month_box(
     }
 }
 
+/// One line of the agenda: an event (its place in the store's list) on a
+/// day, and when it starts (-1 for all day), for sorting the day.
+struct Entry {
+    day: int,
+    start: int,
+    event: int,
+}
+
+/// Whether `a` starts before `b` (all day, -1, before any time).
+fn starts_sooner(a: Entry, b: Entry) -> bool {
+    a.start < b.start
+}
+
+/// The agenda's lines: the events on the cursor's day and on each of the
+/// 13 days after it, a day's in the order they start, all-day ones first.
+fn agenda_entries(events: List[Event], cursor: int) -> List[Entry] {
+    var entries = List[Entry]()
+    for n in cursor..cursor + 14 {
+        var todays = List[Entry]()
+        for k in 0..events.len {
+            if is_on(events[k], n) {
+                (mut todays).push(Entry { day: n, start: events[k].start, event: k })
+            }
+        }
+        list.sort_by(mut todays, starts_sooner)
+        for k in 0..todays.len {
+            (mut entries).push(Entry { day: n, start: todays[k].start, event: todays[k].event })
+        }
+    }
+    entries
+}
+
+/// The last day before `cursor`, at most a year back, with an event on it;
+/// -1 when there is none.
+fn busy_day_before(events: List[Event], cursor: int) -> int {
+    for back in 1..367 {
+        for e in events {
+            if is_on(e, cursor - back) {
+                return cursor - back
+            }
+        }
+    }
+    -1
+}
+
 /// The agenda: the cursor's day (or `nothing`), then each day after it
-/// that has something, for two weeks or until the pane is full.
+/// that has something, for two weeks or until the pane is full. With the
+/// focus, the chosen entry is reversed.
 fn agenda_pane(
     mut g: Grid,
     top: int,
     left: int,
     height: int,
     width: int,
-    cursor: int,
+    v: View,
     events: List[Event],
 ) {
-    draw_box(mut g, top, left, height, width, "Agenda")
+    pane_box(mut g, top, left, height, width, "Agenda", frame_look(v, AGENDA), v.focus == AGENDA)
+    let entries = agenda_entries(events, v.cursor)
     var row = top + 1
     let inside = width - 2
-    for n in cursor..cursor + 14 {
-        var todays = List[Event]()
-        for e in events {
-            if is_on(e, n) {
-                (mut todays).push(copy e)
-            }
-        }
-        if n != cursor && todays.len == 0 {
+    var k = 0
+    for n in v.cursor..v.cursor + 14 {
+        let has = k < entries.len && entries[k].day == n
+        if n != v.cursor && !has {
             continue
         }
         if row >= top + height - 1 {
@@ -213,45 +271,78 @@ fn agenda_pane(
             row,
             left + 1,
             date_text(date_of(n)),
-            if n == cursor then UNDERLINE else PLAIN,
+            if n == v.cursor then UNDERLINE else PLAIN,
         )
         row += 1
-        if todays.len == 0 {
+        if !has {
             put_text(mut g, row, left + 3, "nothing", PLAIN)
             row += 1
         }
-        list.sort_by(mut todays, starts_before)
-        for e in todays {
-            let at_time = if e.start < 0 then "" else "{time_text(e)} "
-            for line in wrapped("{at_time}{e.title}", inside - 2) {
+        while k < entries.len && entries[k].day == n {
+            let e = entries[k].event
+            let at_time = if events[e].start < 0 then "" else "{time_text(events[e])} "
+            let chosen = v.focus == AGENDA && k == v.pick
+            for line in wrapped("{at_time}{events[e].title}", inside - 2) {
                 if row >= top + height - 1 {
                     return
                 }
-                put_text(mut g, row, left + 3, line, PLAIN)
+                put_text(mut g, row, left + 3, line, if chosen then REVERSE else PLAIN)
                 row += 1
             }
+            k += 1
         }
     }
 }
 
-/// The todos, each wrapped to the pane, as many as fit.
-fn todo_pane(mut g: Grid, top: int, left: int, height: int, width: int, todos: List[Todo]) {
-    draw_box(mut g, top, left, height, width, "Todos")
-    var row = top + 1
-    for t in todos {
-        let box = if t.done then "[x]" else "[ ]"
-        var due = ""
-        if t.due >= 0 {
-            let d = date_of(t.due)
-            due = "{d.year:04}-{d.month:02}-{d.day:02} "
+/// The lines a todo takes in a pane `width` wide: its box, its due day and
+/// its title, wrapped under the title's start.
+fn todo_lines(t: Todo, width: int) -> List[str] {
+    let box = if t.done then "[x]" else "[ ]"
+    var due = ""
+    if t.due >= 0 {
+        let d = date_of(t.due)
+        due = "{d.year:04}-{d.month:02}-{d.day:02} "
+    }
+    var lines = List[str]()
+    var lead = "{box} "
+    for line in wrapped("{due}{t.title}", width - 6) {
+        (mut lines).push("{lead}{line}")
+        lead = "    "
+    }
+    lines
+}
+
+/// The todos, from the first one that lets the chosen one show; with the
+/// focus, the chosen one is reversed.
+fn todo_pane(
+    mut g: Grid,
+    top: int,
+    left: int,
+    height: int,
+    width: int,
+    v: View,
+    todos: List[Todo],
+) {
+    pane_box(mut g, top, left, height, width, "Todos", frame_look(v, TODOS), v.focus == TODOS)
+    var from = 0
+    if v.todo_pick > 0 {
+        var used = 0
+        for k in 0..v.todo_pick + 1 {
+            used += todo_lines(todos[k], width).len
         }
-        var lead = "{box} "
-        for line in wrapped("{due}{t.title}", width - 6) {
+        while used > height - 2 && from < v.todo_pick {
+            used -= todo_lines(todos[from], width).len
+            from += 1
+        }
+    }
+    var row = top + 1
+    for k in from..todos.len {
+        let chosen = v.focus == TODOS && k == v.todo_pick
+        for line in todo_lines(todos[k], width) {
             if row >= top + height - 1 {
                 return
             }
-            put_text(mut g, row, left + 1, "{lead}{line}", PLAIN)
-            lead = "    "
+            put_text(mut g, row, left + 1, line, if chosen then REVERSE else PLAIN)
             row += 1
         }
     }
@@ -271,17 +362,107 @@ fn first_month_shown(first: int, cursor_month: int, p: Panes) -> int {
     top
 }
 
-/// The whole screen.
-fn draw_panes(
-    p: Panes,
-    first_shown: int,
-    cursor: int,
-    today: int,
-    first: int,
-    events: List[Event],
-    todos: List[Todo],
-    status: str,
-) -> Grid {
+/// The key bar for the pane with the focus: as many of its keys as fit in
+/// `width` columns, most used first, then `? help` and `q quits` always.
+fn key_bar(focus: int, width: int) -> str {
+    var keys = List[str]()
+    if focus == CALENDAR {
+        (mut keys).push("←→↑↓ hjkl move")
+        (mut keys).push("Enter agenda")
+        (mut keys).push("a event")
+        (mut keys).push("n todo")
+        (mut keys).push("Tab pane")
+        (mut keys).push("[ ] month")
+        (mut keys).push("{{ }} year")
+        (mut keys).push("t today")
+    } else if focus == AGENDA {
+        (mut keys).push("↑↓ choose")
+        (mut keys).push("Enter edit")
+        (mut keys).push("x delete")
+        (mut keys).push("Esc back")
+        (mut keys).push("Tab pane")
+        (mut keys).push("a event")
+        (mut keys).push("n todo")
+    } else {
+        (mut keys).push("↑↓ choose")
+        (mut keys).push("Space done")
+        (mut keys).push("Enter edit")
+        (mut keys).push("x delete")
+        (mut keys).push("Esc back")
+        (mut keys).push("Tab pane")
+        (mut keys).push("n todo")
+    }
+    let last = "? help  q quits"
+    var bar = ""
+    for k in keys {
+        let longer = if bar == "" then k else "{bar}  {k}"
+        if longer.chars().len + 2 + last.len <= width {
+            bar = longer
+        }
+    }
+    if bar == "" then last else "{bar}  {last}"
+}
+
+/// `text` as it fits in `width` columns: whole when it fits, else cut with
+/// a `…` at the end.
+fn fitted(text: str, width: int) -> str {
+    let chars = text.chars()
+    if chars.len <= width {
+        return text
+    }
+    var out = ""
+    for k in 0..width - 1 {
+        out += "{chars[k]}"
+    }
+    "{out}…"
+}
+
+/// What the help box says: every key, by pane, in lines that fit the
+/// smallest window's box.
+fn help_lines() -> List[str] {
+    var lines = List[str]()
+    (mut lines).push("Everywhere")
+    (mut lines).push("  Tab  next pane     Esc  back to calendar")
+    (mut lines).push("  a    new event     n    new todo")
+    (mut lines).push("  ?    this help     ^L   draw again")
+    (mut lines).push("  q    quit (Ctrl-C too)")
+    (mut lines).push("The calendar")
+    (mut lines).push("  ← → h l  a day     ↑ ↓ k j  a week")
+    (mut lines).push("  [ ] PgUp PgDn  a month   {{ }}  a year")
+    (mut lines).push("  t    today         Enter  the agenda")
+    (mut lines).push("The agenda and the todos")
+    (mut lines).push("  ↑ ↓  choose        Enter  edit")
+    (mut lines).push("  x    delete        Space  tick a todo")
+    lines
+}
+
+/// The help, in a box in the middle of `g`, over the panes.
+fn draw_help(mut g: Grid) {
+    let lines = help_lines()
+    let width = if g.width < 48 then g.width else 48
+    let height = lines.len + 2
+    let left = (g.width - width) / 2
+    let top = (g.height - height) / 2
+    let blank = " ".repeat(width)
+    for r in top..top + height {
+        put_text(mut g, r, left, blank, PLAIN)
+    }
+    pane_box(mut g, top, left, height, width, "Help: any key closes it", PLAIN, true)
+    for k in 0..lines.len {
+        put_text(
+            mut g,
+            top + 1 + k,
+            left + 2,
+            lines[k],
+            if lines[k].starts_with(" ") then PLAIN else BOLD,
+        )
+    }
+}
+
+/// The whole screen for a window `p`, the view `v` and the store: the line
+/// at the top, the month boxes, the agenda, the todos, the status line and
+/// the key bar; or, below the smallest window, how big it must be.
+fn draw_panes(p: Panes, v: View, events: List[Event], todos: List[Todo], status: str) -> Grid {
     var page = blank_grid(p.width, p.height)
     if p.width < MIN_W || p.height < MIN_H {
         put_text(mut page, 0, 0, "cal needs a window of {MIN_W}×{MIN_H}", PLAIN)
@@ -289,25 +470,22 @@ fn draw_panes(
         put_text(mut page, 2, 0, "q quits", PLAIN)
         return page
     }
-    let c = date_of(cursor)
+    let c = date_of(v.cursor)
     put_text(mut page, 0, 0, "cal  {capitalized(month_name(c.month))} {c.year}", PLAIN)
-    let today_text = "today {date_text(date_of(today))}"
+    let today_text = "today {date_text(date_of(v.today))}"
     put_text(mut page, 0, p.width - today_text.len, today_text, PLAIN)
     for k in 0..p.across * p.rows {
-        let m = first_shown + k
+        let m = v.first_shown + k
         let top = 1 + k / p.across * BOX_H
         let left = k % p.across * BOX_W
-        month_box(mut page, top, left, m / 12, m % 12 + 1, cursor, today, first, events)
+        month_box(mut page, top, left, m / 12, m % 12 + 1, v, events)
     }
-    agenda_pane(mut page, 1, p.agenda_left, p.height - 3, p.width - p.agenda_left, cursor, events)
-    todo_pane(mut page, p.todo_top, 0, p.height - 2 - p.todo_top, p.agenda_left, todos)
-    put_text(mut page, p.height - 2, 0, status, PLAIN)
-    put_text(
-        mut page,
-        p.height - 1,
-        0,
-        "←→↑↓ hjkl move  [ ] month  t today  a event  n todo  q quits",
-        REVERSE,
-    )
+    agenda_pane(mut page, 1, p.agenda_left, p.height - 3, p.width - p.agenda_left, v, events)
+    todo_pane(mut page, p.todo_top, 0, p.height - 2 - p.todo_top, p.agenda_left, v, todos)
+    put_text(mut page, p.height - 2, 0, fitted(status, p.width), PLAIN)
+    put_text(mut page, p.height - 1, 0, key_bar(v.focus, p.width), REVERSE)
+    if v.helping {
+        draw_help(mut page)
+    }
     page
 }
