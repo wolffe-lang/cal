@@ -35,15 +35,19 @@ def main():
             "list": b"Thu 2026-11-12\n    1  all day      dentist\n",
             "rm": b"removed line 1: 2026-11-12 dentist\n",
             "todo add": b"added line 1: [ ] take notes\n",
+            "export": b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261112\r\nSUMMARY:dentist\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
             "todo done": b"done line 1: [x] take notes\n",
             "todo undo": b"undo line 1: [ ] take notes\n",
         }
+
+        asked = []
 
         def run(argv, **kw):
             # Stub only the compiled Cal and platform linkage. The fixture
             # Python process and its change of cwd really run.
             if argv[0] == sys.executable:
                 return invoke(argv, **kw)
+            asked.append(argv[1])
             store = Path(kw["env"]["CAL_DIR"])
             store.mkdir(exist_ok=True)
             (store / "events").write_bytes(b"")
@@ -56,6 +60,7 @@ def main():
         with patch.object(subprocess, "run", run), patch.object(subprocess, "check_output", return_value=b"X86-64 ld-linux-x86-64.so.2 [libc.so.6]"), patch.object(sys, "argv", [str(CHECK), archive, str(fixtures)]), redirect_stdout(evidence):
             smoke()
         assert "PASS cal-archive-pty x86_64-unknown-linux-gnu" in evidence.getvalue()
+        assert "export" in asked, "the archived Cal was never asked to export"
         print("PASS cal-release-smoke relative fixtures survive a clean working directory")
 
 

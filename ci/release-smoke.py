@@ -51,6 +51,12 @@ def main():
         run(["-d", "2026-11-10", "-m", "2", "2026"], (fixtures / "feb-2026.out").read_bytes())
         run(["add", "2026-11-12", "dentist"], b"added line 1: 2026-11-12 dentist\n")
         run(["list", "2026-11-12"], b"Thu 2026-11-12\n    1  all day      dentist\n")
+        # DTSTAMP is the time of the run, so only the fixed lines are compared.
+        calendar = run(["export"])
+        need(calendar.startswith(b"BEGIN:VCALENDAR\r\n") and calendar.endswith(b"END:VCALENDAR\r\n") and
+             all(line in calendar for line in (b"\r\nDTSTART;VALUE=DATE:20261112\r\n", b"\r\nSUMMARY:dentist\r\n")),
+             f"export differs: {calendar!r}")
+        print(f"PASS cal-archive-export {host}")
         run(["rm", "1"], b"removed line 1: 2026-11-12 dentist\n")
         run(["todo", "add", "take", "notes"], b"added line 1: [ ] take notes\n")
         run(["todo", "done", "1"], b"done line 1: [x] take notes\n")
@@ -61,7 +67,8 @@ def main():
                              capture_output=True, timeout=150)
         need((pty.returncode, pty.stdout, pty.stderr) == (0, (fixtures / "screen.out").read_bytes(), b""),
              f"packed PTY failed: {pty.stdout!r} {pty.stderr!r}")
-        print(f"PASS cal-archive-pty {host} cases=7 sha256={hashlib.sha256(archive.read_bytes()).hexdigest()}")
+        cases = len((fixtures / "screen.out").read_bytes().splitlines())
+        print(f"PASS cal-archive-pty {host} cases={cases} sha256={hashlib.sha256(archive.read_bytes()).hexdigest()}")
 
 
 if __name__ == "__main__":
