@@ -20,6 +20,32 @@ fn parse_day(word: str, today: int) -> int ! {not_today} {
 	day_number(d)
 }
 
+/// The first and last day numbers a word names: one day (`YYYY-MM-DD`,
+/// `today` or `tomorrow`) or a run of them (`DATE..DATE`); or the
+/// `refused` row with the reason in `why`.
+fn day_span(word: str, today: int, mut why: str) -> (int, int) ! {refused} {
+    var first_word = word
+    var last_word = word
+    let dots = word.find("..") else -1
+    if dots >= 0 {
+        first_word = word[..dots]
+        last_word = word[dots + 2..]
+    }
+    let from = parse_day(first_word, today) else |_| {
+        why = "\"{first_word}\" is not a date (YYYY-MM-DD, today or tomorrow)"
+        return refused
+    }
+    let to = parse_day(last_word, today) else |_| {
+        why = "\"{last_word}\" is not a date (YYYY-MM-DD, today or tomorrow)"
+        return refused
+    }
+    if to < from {
+        why = "{word} ends before it starts"
+        return refused
+    }
+    (from, to)
+}
+
 /// An event's time as the list shows it: `09:00-09:30`, `9:00`, or
 /// `all day`
 fn time_text(e: Event) -> str {
@@ -79,30 +105,13 @@ fn list_command(words: List[str], today: Date) -> int {
 	}
 
 	if words.len == 1 {
-		let word = words[0]
-		var first_word = word
-		var last_word = word
-		let dots = word.find("..") else -1
-
-		if dots >= 0 {
-			first_word = word[..dots]
-			last_word = word[dots + 2..]
-		}
-
-		from = parse_day(first_word, day_number(today)) else |_| {
-			eprint("cal list: \"{first_word}\" is not a date (YYYY-MM-DD, today or tomorrow)")
+		var why = ""
+		let (a, b) = day_span(words[0], day_number(today), mut why) else |_| {
+			eprint("cal list: {why}")
 			return 2
 		}
-
-		to = parse_day(last_word, day_number(today)) else |_| {
-			eprint("cal list: \"{last_word}\" is not a date (YYYY-MM-DD, today or tomorrow)")
-			return 2
-		}
-
-		if to < from {
-			eprint("cal list: {word} ends before it starts")
-			return 2
-		}
+		from = a
+		to = b
 	}
 
 	let place = store_place() else |_| {
