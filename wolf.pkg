@@ -1,6 +1,6 @@
 pkg {
     name: "cal",
-    version: "0.1.1",
+    version: "0.1.2",
     edition: "1",
     // Wolf audits transitive reachability: std.term reaches exec and std.signal reaches net.
     capabilities: [env, exec, fs, net],

@@ -11,7 +11,7 @@ import tempfile
 from unittest.mock import patch
 
 CHECK = Path(__file__).resolve().with_name("release-smoke.py")
-TOP = "cal-0.1.1-x86_64-unknown-linux-gnu"
+TOP = "cal-0.1.2-x86_64-unknown-linux-gnu"
 
 
 def main():
@@ -32,7 +32,7 @@ def main():
             for name in ("cal", "BUILD.json", "THIRD-PARTY-NOTICES", "LICENSE", "LICENSE-TRAINING-DATA", "README.md", "CHANGELOG.md", "wolf-toolchain.toml"):
                 blob.addfile(tarfile.TarInfo(f"{TOP}/{name}"))
         rows = {
-            "--version": b"cal 0.1.1\n", "-d": b"test grid\n",
+            "--version": b"cal 0.1.2\n", "-d": b"test grid\n",
             "add": b"added line 1: 2026-11-12 dentist\n",
             "list": b"Thu 2026-11-12\n    1  all day      dentist\n",
             "rm": b"removed line 1: 2026-11-12 dentist\n",

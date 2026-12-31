@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-12-31
+
+An experimental release with one correction: the synopsis of `cal --help` now has a line for `cal -i`. The calendar, the screen and `cal export` are as in 0.1.1.
+
 ## 0.1.1 — 2026-12-31
 
 First published release of Cal, a local calendar written in Wolf. It is experimental. Version 0.1.0 was tagged but never published.
