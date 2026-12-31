@@ -214,3 +214,127 @@ fn press(mut d: Dialog, k: keys.Key) -> int {
     }
     STAY
 }
+
+/// A dialog checked: the line it would add to the store, or, when a field
+/// is wrong, that field's number and why.
+struct Checked {
+    line: str,
+    field: int,
+    why: str,
+}
+
+/// A field that is wrong, and why.
+fn wrong(field: int, why: str) -> Checked {
+    Checked { line: "", field: field, why: why }
+}
+
+/// The title in field 0, or why it can't be one: there must be one, of at
+/// most 200 bytes.
+fn title_problem(d: Dialog) -> str {
+    let title = d.texts[0].trim()
+    if title.len == 0 {
+        return "Title: empty, and every {d.kind} needs one"
+    }
+    if title.len > 200 {
+        return "Title: at most 200 bytes, and this one is {title.len}"
+    }
+    ""
+}
+
+/// The line the new-event dialog adds to the events file, checked by
+/// reading it back the way `cal list` does; or the first wrong field.
+fn check_event(d: Dialog) -> Checked {
+    let problem = title_problem(d)
+    if problem != "" {
+        return wrong(0, problem)
+    }
+    let title = d.texts[0].trim()
+    var why = ""
+    let date_word = d.texts[1].trim()
+    let date = file_date(date_word, mut why) else |_| {
+        return wrong(1, "Date: {why}")
+    }
+    var days = date_word
+    let last_word = d.texts[2].trim()
+    if last_word != "" {
+        let last = file_date(last_word, mut why) else |_| {
+            return wrong(2, "Last day: {why}")
+        }
+        if day_number(last) < day_number(date) {
+            return wrong(2, "Last day: {last_word} is before the date")
+        }
+        if last_word != date_word {
+            days = "{date_word}..{last_word}"
+        }
+    }
+    var line = days
+    let time_word = d.texts[3].trim()
+    if time_word != "" {
+        if days != date_word {
+            return wrong(3, "Time: an event of more than one day has no time")
+        }
+        let times = time_word.split("-")
+        if times.len > 2 {
+            return wrong(3, "Time: {time_word} is not a time (HH:MM, or HH:MM-HH:MM)")
+        }
+        for part in times {
+            let minutes = parse_time(part) else |_| {
+                return wrong(3, "Time: {part} is not a time (00:00 to 23:59)")
+            }
+        }
+        line += " {time_word}"
+    }
+    let every = d.texts[4]
+    let until_word = d.texts[5].trim()
+    if every != "none" {
+        line += " every {every}"
+        if until_word != "" {
+            let until = file_date(until_word, mut why) else |_| {
+                return wrong(5, "Until: {why}")
+            }
+            if day_number(until) < day_number(date) {
+                return wrong(5, "Until: {until_word} is before the date")
+            }
+            line += " until {until_word}"
+        }
+    } else if until_word != "" {
+        return wrong(5, "Until: only an event that repeats has an end")
+    }
+    line += " {title}"
+    let back = parse_event(line, 0, mut why) else |_| {
+        return wrong(0, "Title: {why}")
+    }
+    if back.title != title {
+        return wrong(0, "Title: the file would read it as \"{back.title}\"")
+    }
+    Checked { line: line, field: -1, why: "" }
+}
+
+/// The line the new-todo dialog adds to the todos file, checked by reading
+/// it back the way `cal todo` does; or the first wrong field. `today` is
+/// today's day number, for a due day of `today` or `tomorrow`.
+fn check_todo(d: Dialog, today: int) -> Checked {
+    let problem = title_problem(d)
+    if problem != "" {
+        return wrong(0, problem)
+    }
+    let title = d.texts[0].trim()
+    var line = "[ ]"
+    let due_word = d.texts[1].trim()
+    if due_word != "" {
+        let due = parse_day(due_word, today) else |_| {
+            return wrong(1, "Due: {due_word} is not a day (YYYY-MM-DD, today or tomorrow)")
+        }
+        let d = date_of(due)
+        line += " {d.year:04}-{d.month:02}-{d.day:02}"
+    }
+    line += " {title}"
+    var why = ""
+    let back = parse_todo(line, 0, mut why) else |_| {
+        return wrong(0, "Title: {why}")
+    }
+    if back.title != title {
+        return wrong(0, "Title: the file would read it as \"{back.title}\"")
+    }
+    Checked { line: line, field: -1, why: "" }
+}
