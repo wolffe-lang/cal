@@ -17,15 +17,15 @@ fn add_command(words: List[str]) -> int {
         eprint("cal add: add what? (cal add 2026-11-12 14:00-15:30 dentist)")
         return 2
     }
-    
+
     var line = words[0]
-    
+
     for k in 1..words.len {
         line += " {words[k]}"
     }
-    
+
     var why = ""
-    
+
     let checked = parse_event(line, 0, mut why) else |_| {
         eprint("cal add: {why}")
         return 2
@@ -35,32 +35,13 @@ fn add_command(words: List[str]) -> int {
         eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
         return 1
     }
-    
-    make_place(place, mut why) else |_| {
+
+    let number = add_line(place, "events", line, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
-    var lock = take_lock(place, mut why) else |_| {
-        eprint("cal: {why}")
-        return 1
-    }
-    
-    var lines = locked_lines(place, mut why) else |_| {
-        eprint("cal: {why}")
-        return 1
-    }
-    
-    (mut lines).push(line)
-    
-    replace_file(place, "events", lines, mut why) else |_| {
-        eprint("cal: {why}")
-        return 1
-    }
-    
-    fs.close(take lock) else |_| {}
-    print("added line {lines.len}: {line}")
-    
+    print("added line {number}: {line}")
+
     0
 }
 
@@ -71,51 +52,51 @@ fn rm_command(words: List[str]) -> int {
         eprint("cal rm: a line number, as cal list shows it (cal rm 7)")
         return 2
     }
-    
+
     let number = words[0].to_int() else 0
-    
+
     let place = store_place() else |_| {
         eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
         return 1
     }
-    
+
     var why = ""
-    
+
     if !fs.exists(fs.join(place.dir, "events")) {
         eprint("cal rm: {place.shown}/events has no line {number}")
         return 2
     }
-    
+
     var lock = take_lock(place, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     let lines = locked_lines(place, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     if number < 1 || number > lines.len {
         eprint("cal rm: {place.shown}/events has no line {number}")
         return 2
     }
-    
+
     var kept = List[str]()
-    
+
     for k in 0..lines.len {
         if k != number - 1 {
             (mut kept).push(lines[k])
         }
     }
-    
+
     replace_file(place, "events", kept, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     fs.close(take lock) else |_| {}
     print("removed line {number}: {lines[number - 1]}")
-    
+
     0
 }

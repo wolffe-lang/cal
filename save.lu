@@ -7,18 +7,18 @@ use std.time
 /// A file's lines, each as it is in the file without its "\n" (a "\r"
 /// before it stays with its line). A last line with no "\n" is a line too.
 fn split_lines(text: str) -> List[str] {
-	let parts = text.split("\n")
-	var lines = List[str]()
+    let parts = text.split("\n")
+    var lines = List[str]()
 
-	for k in 0..parts.len {
-		if k == parts.len - 1 && parts[k] == "" {
-			break
-		}
+    for k in 0..parts.len {
+        if k == parts.len - 1 && parts[k] == "" {
+            break
+        }
 
-		(mut lines).push(parts[k])
-	}
+        (mut lines).push(parts[k])
+    }
 
-	lines
+    lines
 }
 
 /// make the store's directory, readable by you alone, unless it is there.
@@ -57,7 +57,7 @@ fn take_lock(place: Place, mut why: str) -> fs.File ! {busy, failed} {
         why = "{place.shown}/lock can't be opened"
         return failed
     }
-    
+
     for tries in 0..50 {
         var held = false
         fs.lock(mut f, fs.LOCK_EXCLUSIVE) else |e| match e {
@@ -77,14 +77,14 @@ fn take_lock(place: Place, mut why: str) -> fs.File ! {busy, failed} {
                 return failed
             },
         }
-        
+
         if !held {
             return f
         }
-        
+
         time.sleep(time.millis(100))
     }
-    
+
     why = "{place.shown} is busy (another cal is saving); nothing was changed"
     busy
 }
@@ -96,43 +96,67 @@ fn take_lock(place: Place, mut why: str) -> fs.File ! {busy, failed} {
 fn replace_file(place: Place, name: str, lines: List[str], mut why: str) -> () ! {failed} {
     let path = fs.join(place.dir, name)
     let temp = fs.join(place.dir, ".{name}.tmp")
-    
+
     fs.remove(temp) else |_| {}
-    
+
     var f = fs.create_private(temp) else |_| {
         why = "{place.shown}/.{name}.tmp can't be made"
         return failed
     }
-    
+
     var bytes = List[byte]()
-    
+
     for line in lines {
         push_text(mut bytes, line)
         (mut bytes).push(10 as byte)
     }
-    
-	fs.write_chunk(mut f, bytes) else |_| {
+
+    fs.write_chunk(mut f, bytes) else |_| {
         why = "{place.shown}/.{name}.tmp can't be written"
         return failed
     }
-    
+
     fs.sync(mut f) else |_| {
         why = "{place.shown}/.{name}.tmp can't be put on the disk"
         return failed
     }
-    
+
     fs.close(take f) else |_| {
         why = "{place.shown}/.{name}.tmp can't be closed"
         return failed
     }
-    
+
     fs.move_file(temp, path) else |_| {
         why = "{place.shown}/{name} can't be replaced"
         return failed
     }
-    
+
     fs.sync_dir(place.dir) else |_| {
         why = "{place.shown} can't be put on the disk"
         return failed
     }
+}
+
+/// Add `line` at the end of the store's file `name` (making the store's
+/// directory first if it isn't there), under the lock, and answer its line
+/// number; or the `failed` row, with why in `why`, and nothing changed.
+fn add_line(place: Place, name: str, line: str, mut why: str) -> int ! {failed} {
+    make_place(place, mut why) else |_| {
+        return failed
+    }
+    var lock = take_lock(place, mut why) else |_| {
+        return failed
+    }
+    let text = file_text(place, name, mut why) else |_| {
+        fs.close(take lock) else |_| {}
+        return failed
+    }
+    var lines = split_lines(text)
+    (mut lines).push(line)
+    replace_file(place, name, lines, mut why) else |_| {
+        fs.close(take lock) else |_| {}
+        return failed
+    }
+    fs.close(take lock) else |_| {}
+    lines.len
 }
