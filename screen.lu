@@ -31,11 +31,15 @@ fn screen_bytes(g: Grid) -> List[byte] {
 }
 
 /// What the screen shows besides the cursor: the store's events and todos,
-/// and the status line about them.
+/// where they are (`place` is "" when there is no store to show), how
+/// many lines can't be read, and a note: why there is no store, or what
+/// the last save did.
 struct Shown {
     events: List[Event],
     todos: List[Todo],
-    status: str,
+    place: str,
+    unread: int,
+    note: str,
 }
 
 /// The store read for the screen. Lines that can't be read are counted on
@@ -47,22 +51,32 @@ fn load_shown() -> Shown {
         return Shown {
             events: events,
             todos: todos,
-            status: "HOME is not set, so there is no ~/.cal (set CAL_DIR)",
+            place: "",
+            unread: 0,
+            note: "HOME is not set, so there is no ~/.cal (set CAL_DIR)",
         }
     }
     var unread = List[str]()
     var why = ""
     events = load_events(place, mut unread, mut why) else |_| {
-        return Shown { events: events, todos: todos, status: why }
+        return Shown { events: events, todos: todos, place: "", unread: 0, note: why }
     }
     todos = load_todos(place, mut unread, mut why) else |_| {
-        return Shown { events: events, todos: todos, status: why }
+        return Shown { events: events, todos: todos, place: "", unread: 0, note: why }
     }
-    var status = "{events.len} events, {todos.len} todos in {place.shown}"
-    if unread.len > 0 {
-        status += " · {unread.len} lines can't be read (cal list says which)"
+    Shown { events: events, todos: todos, place: place.shown, unread: unread.len, note: "" }
+}
+
+/// The status line: the note first, then what the store holds.
+fn status_of(s: Shown) -> str {
+    if s.place == "" {
+        return s.note
     }
-    Shown { events: events, todos: todos, status: status }
+    var status = "{s.events.len} events, {s.todos.len} todos in {s.place}"
+    if s.unread > 0 {
+        status += " · {s.unread} lines can't be read (cal list says which)"
+    }
+    if s.note != "" then "{s.note} · {status}" else status
 }
 
 /// Where the cursor goes for key `k`: a day, a week, a month or a year
@@ -162,7 +176,7 @@ fn screen_command(today: Date, first: int) -> int {
                 first,
                 store.events,
                 store.todos,
-                store.status,
+                status_of(store),
             )
             tty.write(diff_bytes(shown, next)) else |_| {
                 running = false
