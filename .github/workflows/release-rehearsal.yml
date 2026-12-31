@@ -41,6 +41,8 @@ jobs:
         run: |
           mkdir -p target/release-smoke
           cp .github/release.json ci/release-smoke.py golden/screen.py golden/screen.out golden/feb-2026.out target/release-smoke/
+          mkdir -p target/release-smoke/store
+          cp golden/store/events golden/store/todos target/release-smoke/store/
       - uses: actions/upload-artifact@v4
         with:
           name: rehearsal-config

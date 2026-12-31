@@ -51,7 +51,7 @@ def main():
             value = next(p for p in path if p)
             owned(value)
             need(value == CONFIG, f"{name} must hand off {CONFIG}, not {value}")
-        for path in re.findall(r"(?<![\w./-])((?:ci|tools|golden)/[\w.-]+)", workflow):
+        for path in re.findall(r"(?<![\w./-])((?:ci|tools|golden)/(?:[\w.-]+/)*[\w.-]+)", workflow):
             owned(path)
         for path in re.findall(r"(?m)^ +uses: [.]\/([^\s]+)", workflow):
             owned(path)
@@ -68,6 +68,9 @@ def main():
          "clean rehearsal must stage the config, checker and all runtime fixtures")
     for path in sources:
         owned(path)
+    store = re.search(r"(?m)^          cp (.+) target/release-smoke/store/$", rehearsal)
+    need(store and shlex.split(store[1]) == ["golden/store/events", "golden/store/todos"],
+         "clean rehearsal must stage the screen driver's test calendar")
     need(rehearsal.count("name: rehearsal-config") == 2 and rehearsal.count("name: rehearsal-${{ matrix.host }}") == 2 and
          all(rehearsal.count(f"host: {host}") == 2 for host in HOSTS) and
          '--root smoke-work --config release.json' in rehearsal and
