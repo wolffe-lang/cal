@@ -1,6 +1,8 @@
 //! The screen's panes: month boxes, the agenda, the todos, a status line
 //! and a key bar, laid out from the window's size.
 
+use std.list
+
 /// A month box's size: seven cells of four columns and a frame, and a
 /// title line, the weekday names, six weeks and a frame.
 const BOX_W: int = 30
@@ -125,6 +127,59 @@ fn month_box(
             }
             let star = if busy[d] then "*" else " "
             put_text(mut g, top + 2 + k / 7, left + 1 + k % 7 * 4, " {d:>2}{star}", attr)
+        }
+    }
+}
+
+/// The agenda: the cursor's day (or `nothing`), then each day after it
+/// that has something, for two weeks or until the pane is full.
+fn agenda_pane(
+    mut g: Grid,
+    top: int,
+    left: int,
+    height: int,
+    width: int,
+    cursor: int,
+    events: List[Event],
+) {
+    draw_box(mut g, top, left, height, width, "Agenda")
+    var row = top + 1
+    let inside = width - 2
+    for n in cursor..cursor + 14 {
+        var todays = List[Event]()
+        for e in events {
+            if is_on(e, n) {
+                (mut todays).push(copy e)
+            }
+        }
+        if n != cursor && todays.len == 0 {
+            continue
+        }
+        if row >= top + height - 1 {
+            return
+        }
+        put_text(
+            mut g,
+            row,
+            left + 1,
+            date_text(date_of(n)),
+            if n == cursor then UNDERLINE else PLAIN,
+        )
+        row += 1
+        if todays.len == 0 {
+            put_text(mut g, row, left + 3, "nothing", PLAIN)
+            row += 1
+        }
+        list.sort_by(mut todays, starts_before)
+        for e in todays {
+            let at_time = if e.start < 0 then "" else "{time_text(e)} "
+            for line in wrapped("{at_time}{e.title}", inside - 2) {
+                if row >= top + height - 1 {
+                    return
+                }
+                put_text(mut g, row, left + 3, line, PLAIN)
+                row += 1
+            }
         }
     }
 }
