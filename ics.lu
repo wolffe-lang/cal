@@ -20,3 +20,21 @@ fn ics_text(text: str) -> str {
     }
     out
 }
+
+/// One content line as the file holds it (§3.1): folded so that no line
+/// is longer than 75 octets, each fold a CRLF and one space, never in the
+/// middle of a character; and a CRLF at the end.
+fn folded(line: str) -> str {
+    var out = ""
+    var used = 0
+    for c in line.chars() {
+        let s = "{c}"
+        if used + s.len > LINE_OCTETS {
+            out += "\r\n "
+            used = 1
+        }
+        out += s
+        used += s.len
+    }
+    "{out}\r\n"
+}
