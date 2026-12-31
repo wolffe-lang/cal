@@ -1,0 +1,45 @@
+//! A screen drawn by its differences: the screen as it is shown is kept,
+//! and a new frame writes only the cells that changed.
+
+/// Whether cell `i` is the same in both grids.
+fn same(a: Grid, b: Grid, i: int) -> bool {
+    a.cells[i].ch == b.cells[i].ch && a.cells[i].attr == b.cells[i].attr
+}
+
+/// The bytes that turn the screen `shown` into `next`: each run of cells
+/// that differ, moved to and written with its attributes. When the sizes
+/// differ, the screen is cleared and `next` drawn whole.
+fn diff_bytes(shown: Grid, next: Grid) -> List[byte] {
+    var out = List[byte]()
+    if shown.width != next.width || shown.height != next.height {
+        push_text(mut out, "\x1b[2J")
+        for b in screen_bytes(next) {
+            (mut out).push(b)
+        }
+        return out
+    }
+    for r in 0..next.height {
+        var c = 0
+        while c < next.width {
+            if same(shown, next, r * next.width + c) {
+                c += 1
+                continue
+            }
+            push_text(mut out, "\x1b[{r + 1};{c + 1}H")
+            var attr = PLAIN
+            while c < next.width && !same(shown, next, r * next.width + c) {
+                let j = r * next.width + c
+                if next.cells[j].attr != attr {
+                    push_text(mut out, switch_text(attr, next.cells[j].attr))
+                    attr = next.cells[j].attr
+                }
+                push_char(mut out, next.cells[j].ch)
+                c += 1
+            }
+            if attr != PLAIN {
+                push_text(mut out, "\x1b[0m")
+            }
+        }
+    }
+    out
+}
