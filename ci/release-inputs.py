@@ -59,6 +59,9 @@ def main():
     for name in ["README.md", "wolf-toolchain.toml", *NOTICES]:
         file = ROOT / name
         need(file.is_file() and not file.is_symlink() and file.read_bytes().strip(), "release-notices", f"missing or empty {name}")
+    readme = (ROOT / "README.md").read_text()
+    need("cal export" in readme and "for browsing, not editing" not in readme and "import/export" not in readme,
+         "release-readme", "README must describe editing on the screen and cal export")
     print("PASS release-config single-binary experimental distribution-notices")
 
 
