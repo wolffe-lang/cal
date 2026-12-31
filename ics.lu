@@ -1,6 +1,8 @@
 //! `cal export`: the store as iCalendar (RFC 5545), the format other
 //! calendars read, on standard output.
 
+use std.time
+
 /// The longest a line of the file may be, in octets, not counting its CR
 /// and LF (RFC 5545 §3.1).
 const LINE_OCTETS: int = 75
@@ -37,4 +39,25 @@ fn folded(line: str) -> str {
         used += s.len
     }
     "{out}\r\n"
+}
+
+/// A DATE value (§3.3.4): `20261110`.
+fn ics_date(d: Date) -> str {
+    "{d.year:04}{d.month:02}{d.day:02}"
+}
+
+/// A DATE-TIME value with no zone (§3.3.5, form 1, "floating"): the day
+/// and `minutes` after midnight, as cal's store means them, wherever the
+/// reader is. `20261110T090000`.
+fn ics_time(d: Date, minutes: int) -> str {
+    let hour = minutes / 60
+    let minute = minutes % 60
+    "{ics_date(d)}T{hour:02}{minute:02}00"
+}
+
+/// A DATE-TIME in UTC (form 2), from milliseconds since 1970:
+/// `20261110T090000Z`. DTSTAMP must be one.
+fn ics_stamp(unix_ms: int) -> str {
+    let iso = time.to_iso8601(unix_ms)
+    "{iso[0..4]}{iso[5..7]}{iso[8..10]}T{iso[11..13]}{iso[14..16]}{iso[17..19]}Z"
 }
