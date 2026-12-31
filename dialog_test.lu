@@ -1,0 +1,181 @@
+//! member: false
+//! Tests for dialog.lu: what keys do in a dialog, the checks, and where it
+//! is drawn.
+
+use keys
+
+fn key(name: str, text: str) -> keys.Key {
+    keys.Key { name: name, text: text }
+}
+
+fn day(y: int, m: int, d: int) -> int {
+    day_number(Date { year: y, month: m, day: d })
+}
+
+fn type_in(mut d: Dialog, text: str) {
+    for c in text.chars() {
+        let did = press(mut d, key("char", "{c}"))
+    }
+}
+
+fn test_typing_and_editing() {
+    var d = event_dialog(day(2026, 11, 10))
+    type_in(mut d, "dentist")
+    assert(d.texts[0] == "dentist" && d.at[0] == 7)
+    press(mut d, key("left", ""))
+    press(mut d, key("left", ""))
+    press(mut d, key("backspace", ""))
+    assert(d.texts[0] == "dentst" && d.at[0] == 4)
+    type_in(mut d, "i")
+    assert(d.texts[0] == "dentist" && d.at[0] == 5)
+    press(mut d, key("delete", ""))
+    assert(d.texts[0] == "dentit" && d.at[0] == 5)
+    press(mut d, key("left", ""))
+    press(mut d, key("ctrl", "u"))
+    assert(d.texts[0] == "it" && d.at[0] == 0)
+    press(mut d, key("end", ""))
+    assert(d.at[0] == 2)
+}
+
+fn test_a_character_of_more_than_one_byte() {
+    var d = todo_dialog()
+    type_in(mut d, "Käse")
+    assert(d.texts[0] == "Käse" && d.at[0] == 5)
+    press(mut d, key("left", ""))
+    press(mut d, key("left", ""))
+    assert(d.at[0] == 3)
+    press(mut d, key("backspace", ""))
+    assert(d.texts[0] == "Kse" && d.at[0] == 1)
+}
+
+fn test_the_focus_goes_round() {
+    var d = event_dialog(day(2026, 11, 10))
+    press(mut d, key("tab", ""))
+    assert(d.focus == 1)
+    press(mut d, key("back_tab", ""))
+    press(mut d, key("up", ""))
+    assert(d.focus == 5)
+    press(mut d, key("down", ""))
+    assert(d.focus == 0)
+}
+
+fn test_space_goes_through_the_repeats() {
+    var d = event_dialog(day(2026, 11, 10))
+    d.focus = 4
+    press(mut d, key("char", " "))
+    assert(d.texts[4] == "week")
+    press(mut d, key("char", "x"))
+    assert(d.texts[4] == "week")
+    press(mut d, key("char", " "))
+    press(mut d, key("char", " "))
+    assert(d.texts[4] == "year")
+    press(mut d, key("char", " "))
+    assert(d.texts[4] == "none")
+}
+
+fn test_escape_asks_only_after_a_change() {
+    var d = todo_dialog()
+    assert(press(mut d, key("escape", "")) == CLOSE)
+    var e = todo_dialog()
+    type_in(mut e, "x")
+    assert(press(mut e, key("escape", "")) == STAY)
+    assert(e.asking && e.message[0] == "Discard this todo? (y/N)")
+    assert(press(mut e, key("char", "n")) == STAY)
+    assert(!e.asking && e.message[0] == "" && e.texts[0] == "x")
+    press(mut e, key("escape", ""))
+    assert(press(mut e, key("char", "y")) == CLOSE)
+    var f = todo_dialog()
+    type_in(mut f, "x")
+    press(mut f, key("backspace", ""))
+    assert(press(mut f, key("escape", "")) == CLOSE)
+}
+
+fn test_enter_and_ctrl_c() {
+    var d = todo_dialog()
+    assert(press(mut d, key("enter", "")) == SAVE)
+    assert(press(mut d, key("ctrl", "c")) == QUIT)
+}
+
+fn test_an_event_is_checked_field_by_field() {
+    var d = event_dialog(day(2026, 11, 10))
+    assert(check_event(d).field == 0)
+    assert(check_event(d).why == "Title: empty, and every event needs one")
+    d.texts[0] = "dentist"
+    assert(check_event(d).line == "2026-11-10 dentist")
+    d.texts[3] = "14:00-15:30"
+    assert(check_event(d).line == "2026-11-10 14:00-15:30 dentist")
+    d.texts[3] = "14:00-25:30"
+    assert(check_event(d).field == 3)
+    assert(check_event(d).why == "Time: 25:30 is not a time (00:00 to 23:59)")
+    d.texts[3] = "1-2-3"
+    assert(check_event(d).why == "Time: 1-2-3 is not a time (HH:MM, or HH:MM-HH:MM)")
+    d.texts[3] = "14:00"
+    d.texts[2] = "2026-11-12"
+    assert(check_event(d).why == "Time: an event of more than one day has no time")
+    d.texts[3] = ""
+    assert(check_event(d).line == "2026-11-10..2026-11-12 dentist")
+    d.texts[2] = "2026-11-09"
+    assert(check_event(d).field == 2)
+    assert(check_event(d).why == "Last day: 2026-11-09 is before the date")
+    d.texts[2] = "2026-11-10"
+    assert(check_event(d).line == "2026-11-10 dentist")
+    d.texts[1] = "2026-11-31"
+    assert(check_event(d).why == "Date: 2026-11-31 is not a date")
+    d.texts[1] = "2026-11-10"
+    d.texts[5] = "2027-01-01"
+    assert(check_event(d).why == "Until: only an event that repeats has an end")
+    d.texts[4] = "week"
+    assert(check_event(d).line == "2026-11-10 every week until 2027-01-01 dentist")
+    d.texts[5] = "2026-01-01"
+    assert(check_event(d).why == "Until: 2026-01-01 is before the date")
+}
+
+fn test_a_title_the_file_would_read_otherwise() {
+    var d = event_dialog(day(2026, 11, 10))
+    d.texts[0] = "10:00 call"
+    assert(check_event(d).why == "Title: the file would read it as \"call\"")
+    d.texts[3] = "09:00"
+    assert(check_event(d).line == "2026-11-10 09:00 10:00 call")
+    d.texts[0] = "every day"
+    d.texts[3] = ""
+    assert(check_event(d).why == "Title: every wants week, month or year, not \"day\"")
+}
+
+fn test_a_todo_is_checked() {
+    let today = day(2026, 11, 10)
+    var d = todo_dialog()
+    assert(check_todo(d, today).why == "Title: empty, and every todo needs one")
+    d.texts[0] = "renew passport"
+    assert(check_todo(d, today).line == "[ ] renew passport")
+    d.texts[1] = "2026-11-15"
+    assert(check_todo(d, today).line == "[ ] 2026-11-15 renew passport")
+    d.texts[1] = "tomorrow"
+    assert(check_todo(d, today).line == "[ ] 2026-11-11 renew passport")
+    d.texts[1] = "soon"
+    assert(check_todo(d, today).why == "Due: soon is not a day (YYYY-MM-DD, today or tomorrow)")
+    d.texts[1] = ""
+    d.texts[0] = "2026-12-01 send the forms"
+    assert(check_todo(d, today).why == "Title: the file would read it as \"send the forms\"")
+}
+
+fn test_the_dialog_goes_in_the_middle() {
+    let d = event_dialog(day(2026, 11, 10))
+    var g = blank_grid(80, 24)
+    draw_dialog(mut g, d)
+    assert(g.cells[6 * 80 + 13].ch == '┌' && g.cells[17 * 80 + 66].ch == '┘')
+    var small = blank_grid(52, 15)
+    draw_dialog(mut small, d)
+    assert(small.cells[1 * 52].ch == '┌' && small.cells[12 * 52 + 51].ch == '┘')
+    var too_small = blank_grid(50, 14)
+    draw_dialog(mut too_small, d)
+    assert(too_small.cells[1 * 50].ch == ' ')
+}
+
+fn test_a_long_message_wraps_inside_the_box() {
+    var d = todo_dialog()
+    d.message[0] = "a message long enough that it cannot fit on one line of the box"
+    var g = blank_grid(80, 24)
+    draw_dialog(mut g, d)
+    assert(g.cells[15 * 80 + 66].ch == '┘')
+    assert(g.cells[12 * 80 + 66].ch == '│' && g.cells[13 * 80 + 66].ch == '│')
+}
