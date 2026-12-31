@@ -28,7 +28,7 @@ fn marks_wanted(highlight: bool) -> bool {
 fn main() -> int {
     let args = env.args()
     if args.len == 1 && args[0] == "--version" {
-        print("cal 0.1.0")
+        print("cal 0.1.1")
         return 0
     }
 

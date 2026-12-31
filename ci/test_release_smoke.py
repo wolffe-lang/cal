@@ -11,11 +11,13 @@ import tempfile
 from unittest.mock import patch
 
 CHECK = Path(__file__).resolve().with_name("release-smoke.py")
-TOP = "cal-0.1.0-x86_64-unknown-linux-gnu"
+TOP = "cal-0.1.1-x86_64-unknown-linux-gnu"
 
 
 def main():
     invoke = subprocess.run
+    package = subprocess.check_output([sys.executable, "-I", str(CHECK.with_name("test_package.py")), "--version"], text=True, timeout=15).strip()
+    assert TOP == f"cal-{package}-x86_64-unknown-linux-gnu", f"the fixture archive is not the package version {package}"
     with tempfile.TemporaryDirectory(prefix="cal-archive-path-test-") as work, chdir(work):
         fixtures = Path("rehearsal/smoke-work")
         fixtures.mkdir(parents=True)
@@ -30,7 +32,7 @@ def main():
             for name in ("cal", "BUILD.json", "THIRD-PARTY-NOTICES", "LICENSE", "LICENSE-TRAINING-DATA", "README.md", "CHANGELOG.md", "wolf-toolchain.toml"):
                 blob.addfile(tarfile.TarInfo(f"{TOP}/{name}"))
         rows = {
-            "--version": b"cal 0.1.0\n", "-d": b"test grid\n",
+            "--version": b"cal 0.1.1\n", "-d": b"test grid\n",
             "add": b"added line 1: 2026-11-12 dentist\n",
             "list": b"Thu 2026-11-12\n    1  all day      dentist\n",
             "rm": b"removed line 1: 2026-11-12 dentist\n",

@@ -41,6 +41,7 @@ def main():
         need(False, "release-notes", "date is not a calendar day")
     notes = text.split(headings[0] + "\n", 1)[1].split("\n## ", 1)[0]
     need(re.search(r"\bexperimental\b", notes, re.I), "release-notes", "release notes must say experimental")
+    need("cal export" in notes, "release-notes", "release notes must name cal export")
     print(f"PASS release-notes {day}")
     path = ROOT / ".github/release.json"
     need(path.is_file(), "release-config", "missing .github/release.json")
