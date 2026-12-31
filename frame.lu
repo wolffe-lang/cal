@@ -43,3 +43,21 @@ fn diff_bytes(shown: Grid, next: Grid) -> List[byte] {
     }
     out
 }
+
+/// Make `shown` what `next` is, cell by cell. `shown`'s list keeps its own
+/// buffer and stays in its own region, so a frame made in a turn's region
+/// leaves nothing of itself behind.
+fn keep(mut shown: Grid, next: Grid) {
+    if shown.width != next.width || shown.height != next.height {
+        (mut shown.cells).reset()
+        for i in 0..next.cells.len {
+            (mut shown.cells).push(Cell { ch: next.cells[i].ch, attr: next.cells[i].attr })
+        }
+        shown.width = next.width
+        shown.height = next.height
+        return
+    }
+    for i in 0..next.cells.len {
+        shown.cells[i] = Cell { ch: next.cells[i].ch, attr: next.cells[i].attr }
+    }
+}
