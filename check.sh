@@ -40,6 +40,18 @@ else
     failed=1
 fi
 
+# golden/export.sh exports a copy of the test calendar, in export.tmp,
+# and golden/export.out is what it printed.
+rm -rf export.tmp
+got=$(sh golden/export.sh 2>&1)
+rm -rf export.tmp
+if [ "$got" = "$(cat golden/export.out)" ]; then
+    echo "ok      golden/export.sh"
+else
+    echo "FAILED  golden/export.sh"
+    failed=1
+fi
+
 # The checked-in driver owns its terminal and verifies that cal gives it back.
 if got=$(sh golden/screen.sh 2>&1) && [ "$got" = "$(cat golden/screen.out)" ]; then
     echo "ok      golden/screen.sh"

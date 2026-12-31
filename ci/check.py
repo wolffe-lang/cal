@@ -135,7 +135,7 @@ def goldens(exe, source, work, env, tier):
     need(source != work and source.is_relative_to(work), "goldens require a disposable source checkout")
     suite = source / "golden"
     scenarios = sorted(suite.glob("*.args"))
-    outputs = {path.with_suffix(".out") for path in scenarios} | {suite / "writes.out", suite / "screen.out"}
+    outputs = {path.with_suffix(".out") for path in scenarios} | {suite / "writes.out", suite / "export.out", suite / "screen.out"}
     need(scenarios and outputs == set(suite.glob("*.out")), "golden argument and output census differs")
     for scenario in scenarios:
         status, stdout, stderr = golden_result(scenario)
@@ -158,6 +158,16 @@ def writes(exe, source, work, env, tier):
     store = home / "writes.tmp"
     need({p.name for p in store.iterdir()} == {"events", "todos", "lock"}, "unexpected store temporary file or missing payload")
     print(f"PASS cal-writes {tier} exact-transcript and store-files", flush=True)
+
+
+def export(exe, source, work, env, tier):
+    home = work / f"export-{tier}"
+    shutil.copytree(source / "golden", home / "golden")
+    (home / "cal").symlink_to(exe)
+    result = run(["/bin/sh", home / "golden/export.sh"], home, env, 120, combine=True)
+    fail_output(result, f"export scenario ({tier})")
+    output(f"export scenario ({tier})", result.stdout, (source / "golden/export.out").read_bytes())
+    print(f"PASS cal-export {tier} exact-transcript", flush=True)
 
 
 def screen(exe, source, work, env, tier):
@@ -234,6 +244,8 @@ def main():
                 goldens(exe, source, work, env, tier)
             with step(f"writes-{tier}"):
                 writes(exe, source, work, env, tier)
+            with step(f"export-{tier}"):
+                export(exe, source, work, env, tier)
             with step(f"pty-{tier}"):
                 screen(exe, source, work, env, tier)
         with step("unit-native"):

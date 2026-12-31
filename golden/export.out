@@ -1,0 +1,145 @@
+exit 0
+cal: export.tmp/events:12: kept, not read: 2026-13-01 is not a date
+cal: export.tmp/events:13: kept, not read: 9:00 is not a time (HH:MM, or HH:MM-HH:MM)
+cal: export.tmp/events:14: kept, not read: 2026-11-11 needs a title
+cal: export.tmp/events:15: kept, not read: 2026-11-15..2026-11-13 ends before it starts
+cal: export.tmp/events:16: kept, not read: 2026-11-13..2026-11-15 is a run of days, which takes no time
+cal: export.tmp/events:19: kept, not read: every wants week, month or year, not "fortnight"
+cal: export.tmp/events:20: kept, not read: until 2026-11-01 is before 2026-11-10
+cal: export.tmp/todos:4: kept, not read: a todo starts with [ ] or [x] and a space
+cal: export.tmp/todos:5: kept, not read: 2026-11-31 is not a date
+--- DTSTAMP lines, each a time in UTC:
+16
+--- the file, without them:
+BEGIN:VCALENDAR~
+VERSION:2.0~
+PRODID:-//cal in wolf//cal//EN~
+BEGIN:VEVENT~
+UID:674f4bcd@cal~
+DTSTART:20261110T090000~
+DTEND:20261110T093000~
+SUMMARY:standup~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:515c581a@cal~
+DTSTART:20261110T140000~
+DTEND:20261110T153000~
+SUMMARY:dentist~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:bcef0ab5@cal~
+DTSTART:20261112T090000~
+SUMMARY:call the garage about the brakes and the winter tyres~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:9c3e5444@cal~
+DTSTART;VALUE=DATE:20261114~
+DTEND;VALUE=DATE:20261115~
+SUMMARY:Ada's party~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:21edffc5@cal~
+DTSTART:20261120T220000~
+DTEND:20261121T010000~
+SUMMARY:night train to Vienna~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:04d5a67e@cal~
+DTSTART;VALUE=DATE:20261224~
+DTEND;VALUE=DATE:20261227~
+SUMMARY:family visit~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:4a6808a2@cal~
+DTSTART;VALUE=DATE:19900307~
+DTEND;VALUE=DATE:19900308~
+RRULE:FREQ=YEARLY~
+SUMMARY:Mum's birthday~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:1b8edb07@cal~
+DTSTART:20261102T180000~
+DTEND:20261102T193000~
+RRULE:FREQ=WEEKLY;UNTIL=20261214T180000~
+SUMMARY:night class~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:643ad433@cal~
+DTSTART;VALUE=DATE:20260131~
+DTEND;VALUE=DATE:20260201~
+RRULE:FREQ=MONTHLY~
+SUMMARY:pay the rent~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:e1176c00@cal~
+DTSTART;VALUE=DATE:20240229~
+DTEND;VALUE=DATE:20240301~
+RRULE:FREQ=YEARLY~
+SUMMARY:leap day~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:41e41ace@cal~
+DTSTART;VALUE=DATE:20261121~
+DTEND;VALUE=DATE:20261122~
+SUMMARY:Donaudampfschifffahrtsgesellschaftskapitänsmütze\, Größe 58\; b~
+ itte bis Freitag abholen~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:abc7e8a9@cal~
+DTSTART;VALUE=DATE:20261122~
+DTEND;VALUE=DATE:20261123~
+SUMMARY:back up C:\\cal\\events~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:bfd81508@cal~
+DTSTART;VALUE=DATE:20261123~
+DTEND;VALUE=DATE:20261124~
+SUMMARY:Herzliche Grüße aus Köln und Düsseldorf: Bärbel\, Jürgen\, S~
+ öhne und Töchter~
+END:VEVENT~
+BEGIN:VTODO~
+UID:eb615733@cal~
+SUMMARY:buy stamps~
+STATUS:NEEDS-ACTION~
+END:VTODO~
+BEGIN:VTODO~
+UID:9e80667c@cal~
+DUE;VALUE=DATE:20261115~
+SUMMARY:renew passport~
+STATUS:NEEDS-ACTION~
+END:VTODO~
+BEGIN:VTODO~
+UID:2370e619@cal~
+DUE;VALUE=DATE:20261109~
+SUMMARY:call the bank~
+STATUS:COMPLETED~
+END:VTODO~
+END:VCALENDAR~
+--- a run of days, and one day:
+BEGIN:VCALENDAR~
+VERSION:2.0~
+PRODID:-//cal in wolf//cal//EN~
+BEGIN:VEVENT~
+UID:04d5a67e@cal~
+DTSTART;VALUE=DATE:20261224~
+DTEND;VALUE=DATE:20261227~
+SUMMARY:family visit~
+END:VEVENT~
+BEGIN:VEVENT~
+UID:643ad433@cal~
+DTSTART;VALUE=DATE:20260131~
+DTEND;VALUE=DATE:20260201~
+RRULE:FREQ=MONTHLY~
+SUMMARY:pay the rent~
+END:VEVENT~
+END:VCALENDAR~
+SUMMARY:renew passport~
+--- refusals:
+cal export: "2026-11-31" is not a date (YYYY-MM-DD, today or tomorrow)
+exit 2
+cal export: at most one date or run of dates, not 2 words
+exit 2
+exit 1
+cal export: nothing to export, and a calendar must hold at least one event or todo
+cal export: nothing to export, and a calendar must hold at least one event or todo
+exit 1

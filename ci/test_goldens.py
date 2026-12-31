@@ -27,6 +27,7 @@ def main():
         (suite / "list-not-a-date.args").write_text("list 2026-11-31\n")
         (suite / "list-not-a-date.out").write_bytes(BAD_DATE)
         (suite / "writes.out").write_bytes(b"")
+        (suite / "export.out").write_bytes(b"")
         if "screen" in ns:
             (suite / "screen.out").write_bytes(b"")
         wrong_stream = False
