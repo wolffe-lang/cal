@@ -1,0 +1,22 @@
+//! `cal export`: the store as iCalendar (RFC 5545), the format other
+//! calendars read, on standard output.
+
+/// The longest a line of the file may be, in octets, not counting its CR
+/// and LF (RFC 5545 §3.1).
+const LINE_OCTETS: int = 75
+
+/// `text` as an iCalendar TEXT value (§3.3.11): a backslash, a semicolon
+/// and a comma each get a backslash in front. A colon does not. A title
+/// can't hold a newline or another control character: the store refuses
+/// those when it reads the line.
+fn ics_text(text: str) -> str {
+    var out = ""
+    for c in text.chars() {
+        let s = "{c}"
+        if s == "\\" || s == ";" || s == "," {
+            out += "\\"
+        }
+        out += s
+    }
+    out
+}
