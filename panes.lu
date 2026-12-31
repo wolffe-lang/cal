@@ -1,0 +1,44 @@
+//! The screen's panes: month boxes, the agenda, the todos, a status line
+//! and a key bar, laid out from the window's size.
+
+/// A month box's size: seven cells of four columns and a frame, and a
+/// title line, the weekday names, six weeks and a frame.
+const BOX_W: int = 30
+
+const BOX_H: int = 9
+
+/// The smallest window the screen is drawn in.
+const MIN_W: int = 52
+
+const MIN_H: int = 15
+
+/// Where the panes go in a window: `across` × `rows` month boxes at the
+/// top left, the agenda to their right, the todos under them, and the
+/// status line and key bar at the bottom.
+struct Panes {
+    width: int,
+    height: int,
+    across: int,
+    rows: int,
+    agenda_left: int,
+    todo_top: int,
+}
+
+/// `n` kept between `low` and `high`.
+fn clamp(n: int, low: int, high: int) -> int {
+    if n < low then low else if n > high then high else n
+}
+
+/// The panes for a window `width` columns wide and `height` lines tall.
+fn panes_for(width: int, height: int) -> Panes {
+    let across = clamp((width - 50) / BOX_W, 1, 4)
+    let rows = clamp((height - 11) / BOX_H, 1, 4)
+    Panes {
+        width: width,
+        height: height,
+        across: across,
+        rows: rows,
+        agenda_left: across * BOX_W,
+        todo_top: 1 + rows * BOX_H,
+    }
+}
