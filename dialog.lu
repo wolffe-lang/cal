@@ -2,6 +2,8 @@
 //! turned into a line of the store. Nothing here touches the terminal or
 //! the files, so every key and every check can be tested.
 
+use keys
+
 /// What a key did to a dialog: it stays open, it asks to be saved, it
 /// closes without saving, or it asks cal to quit.
 const STAY: int = 0
@@ -133,4 +135,82 @@ fn next_choice(choices: str, now: str) -> str {
         }
     }
     words[0]
+}
+
+/// Key `k` in the field with the cursor: a character typed, Backspace,
+/// Delete, Ctrl-U (all before the cursor), ← → Home End, or Space in a
+/// field of choices. Other keys do nothing.
+fn edit(mut d: Dialog, k: keys.Key) {
+    let f = d.focus
+    let text = d.texts[f]
+    let at = d.at[f]
+    if d.fields[f].choices != "" {
+        if k.name == "char" && k.text == " " {
+            d.texts[f] = copy next_choice(d.fields[f].choices, text)
+            d.at[f] = d.texts[f].len
+        }
+        return
+    }
+    if k.name == "char" {
+        d.texts[f] = copy "{text[..at]}{k.text}{text[at..]}"
+        d.at[f] = at + k.text.len
+    } else if k.name == "backspace" && at > 0 {
+        let p = back_one(text, at)
+        d.texts[f] = copy "{text[..p]}{text[at..]}"
+        d.at[f] = p
+    } else if k.name == "delete" && at < text.len {
+        let q = on_one(text, at)
+        d.texts[f] = copy "{text[..at]}{text[q..]}"
+    } else if k.name == "ctrl" && k.text == "u" {
+        d.texts[f] = copy text[at..]
+        d.at[f] = 0
+    } else if k.name == "left" && at > 0 {
+        d.at[f] = back_one(text, at)
+    } else if k.name == "right" && at < text.len {
+        d.at[f] = on_one(text, at)
+    } else if k.name == "home" {
+        d.at[f] = 0
+    } else if k.name == "end" {
+        d.at[f] = text.len
+    }
+}
+
+/// What key `k` does to the dialog. Ctrl-C quits cal. While the dialog
+/// asks to discard, `y` closes it and any other key goes back to it. Esc
+/// closes it, asking first when a field was changed; Enter asks to save;
+/// Tab and ↓ go to the next field, Shift-Tab and ↑ to the one before;
+/// anything else edits the field with the cursor.
+fn press(mut d: Dialog, k: keys.Key) -> int {
+    if k.name == "ctrl" && k.text == "c" {
+        return QUIT
+    }
+    if d.asking {
+        d.asking = false
+        d.message[0] = ""
+        if k.name == "char" && (k.text == "y" || k.text == "Y") {
+            return CLOSE
+        }
+        return STAY
+    }
+    d.message[0] = ""
+    if k.name == "escape" {
+        if !changed(d) {
+            return CLOSE
+        }
+        d.asking = true
+        d.message[0] = copy "Discard this {d.kind}? (y/N)"
+        return STAY
+    }
+    if k.name == "enter" {
+        return SAVE
+    }
+    let n = d.fields.len
+    if k.name == "tab" || k.name == "down" {
+        d.focus = (d.focus + 1) % n
+    } else if k.name == "back_tab" || k.name == "up" {
+        d.focus = (d.focus + n - 1) % n
+    } else {
+        edit(mut d, k)
+    }
+    STAY
 }
