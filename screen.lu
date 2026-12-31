@@ -8,22 +8,22 @@ use tty
 /// with the cursor, written with its attributes, and cleared to its end.
 fn screen_bytes(g: Grid) -> List[byte] {
     var out = List[byte]()
-    
+
     for r in 0..g.height {
         push_text(mut out, "\x1b[{r + 1};1H")
         var attr = PLAIN
-        
+
         for c in 0..g.width {
             let i = r * g.width + c
-            
+
             if g.cells[i].attr != attr {
                 push_text(mut out, switch_text(attr, g.cells[i].attr))
                 attr = g.cells[i].attr
             }
-            
+
             push_char(mut out, g.cells[i].ch)
         }
-        
+
         push_text(mut out, "\x1b[0m\x1b[K")
     }
 
@@ -40,7 +40,7 @@ fn draw(cursor: int, today: Date, first: int) -> Grid {
     var busy = List[bool]()
 
     for d in 0..32 {
-    	(mut busy).push(c.year == today.year && c.month == today.month && d == today.day)
+        (mut busy).push(c.year == today.year && c.month == today.month && d == today.day)
     }
 
     let title = "{capitalized(month_name(c.month))} {c.year}"
@@ -58,47 +58,43 @@ fn draw(cursor: int, today: Date, first: int) -> Grid {
 /// back or forward, or to `today` (day numbers). Any other key leaves it.
 fn moved(cursor: int, k: keys.Key, today: int) -> int {
     let name = if k.name == "char" then k.text else k.name
-    
+
     if name == "left" || name == "h" {
         return cursor - 1
     }
-    
+
     if name == "right" || name == "l" {
         return cursor + 1
     }
 
-    
     if name == "up" || name == "k" {
         return cursor - 7
     }
 
-    
     if name == "down" || name == "j" {
         return cursor + 7
     }
 
-    
     if name == "[" || name == "page_up" {
         return day_number(shift_months(date_of(cursor), -1))
     }
 
-    
     if name == "]" || name == "page_down" {
         return day_number(shift_months(date_of(cursor), 1))
     }
-    
+
     if name == "{{" {
         return day_number(shift_months(date_of(cursor), -12))
     }
-    
+
     if name == "}}" {
         return day_number(shift_months(date_of(cursor), 12))
     }
-    
+
     if name == "t" {
         return today
     }
-    
+
     cursor
 }
 
@@ -109,7 +105,6 @@ fn clamped(cursor: int) -> int {
 
     if cursor < first then first else if cursor > last then last else cursor
 }
-
 
 /// `cal -i`: take the terminal, show the month, and give the terminal back
 /// on `q`, Ctrl-C or any other way out. Answers the exit status.
@@ -132,51 +127,51 @@ fn screen_command(today: Date, first: int) -> int {
 
     let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
     let today_number = day_number(today)
-    var cursor = today_number 
-    
-    var running = true
-    while running {
-        tty.write(screen_bytes(draw(cursor, today, first))) else |_| {
-            running = false
-        }
+    var cursor = today_number
 
-        let woke = tty.wait(-1) else tty.STOP
-        if woke == tty.STOP {
-            running = false
-        } else if woke == tty.INPUT {
-        	var pending = tty.read() else List[byte]()
-        	
-            if pending.len == 0 {
+    var running = true
+    var shown = blank_grid(0, 0)
+    while running {
+        region turn {
+            let next = draw(cursor, today, first)
+            tty.write(diff_bytes(shown, next)) else |_| {
                 running = false
             }
-            
-            var at = 0
-            while at < pending.len {
-                let (k, next) = keys.decode(pending, at) else |_| {
-                    let woke_again = tty.wait(25) else tty.TIMEOUT
-                    if woke_again == tty.INPUT {
-                        let rest = tty.read() else List[byte]()
-                        for b in rest {
-                            (mut pending).push(b)
-                        }
-                        
-                        continue
-                    }
-                    
-                    keys.alone(pending, at)
-                }
-                
-                at = next
-                if k.name == "char" && k.text == "q" || k.name == "ctrl" && k.text == "c" {
+            keep(mut shown, next)
+            let woke = tty.wait(-1) else tty.STOP
+            if woke == tty.STOP {
+                running = false
+            } else if woke == tty.INPUT {
+                var pending = tty.read() else List[byte]()
+                if pending.len == 0 {
                     running = false
                 }
-                
-                if trap_key && k.name == "char" && k.text == "!" {
-                    let none = List[int]()
-                    print("{none[0]}")
+                var at = 0
+                while at < pending.len {
+                    let (k, next_at) = keys.decode(pending, at) else |_| {
+                        let woke_again = tty.wait(25) else tty.TIMEOUT
+                        if woke_again == tty.INPUT {
+                            let rest = tty.read() else List[byte]()
+                            for b in rest {
+                                (mut pending).push(b)
+                            }
+                            continue
+                        }
+                        keys.alone(pending, at)
+                    }
+                    at = next_at
+                    if k.name == "char" && k.text == "q" || k.name == "ctrl" && k.text == "c" {
+                        running = false
+                    }
+                    if k.name == "ctrl" && k.text == "l" {
+                        forget(mut shown)
+                    }
+                    if trap_key && k.name == "char" && k.text == "!" {
+                        let none = List[int]()
+                        print("{none[0]}")
+                    }
+                    cursor = clamped(moved(cursor, k, today_number))
                 }
-                
-                cursor = clamped(moved(cursor, k, today_number))
             }
         }
     }

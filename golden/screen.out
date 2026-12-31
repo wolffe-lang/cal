@@ -2,6 +2,8 @@ PASS cal-screen long-option quit restored
 PASS cal-screen Ctrl-C byte restored
 PASS cal-screen own test trap restored
 PASS cal-screen navigation today and lone Escape
+PASS cal-screen one move writes only two cells
+PASS cal-screen Ctrl-L draws the whole screen again
 PASS cal-screen resize redraws and restores
 PASS cal-screen TERM=dumb refused without changes
 PASS cal-screen nonterminal refused with exit 1

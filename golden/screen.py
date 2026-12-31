@@ -46,6 +46,41 @@ def attributes(fd):
     return state
 
 
+def screen_text(data, rows, columns):
+    """What a terminal would show after `data`, as lines: cursor moves, erase to
+    end of line, clear, the alternate screen and UTF-8 text; attributes dropped."""
+    grid = [[" "] * columns for _ in range(rows)]
+    r = c = i = 0
+    text = data.decode("utf-8", "replace")
+    while i < len(text):
+        ch = text[i]
+        if text.startswith("\x1b[", i):
+            j = i + 2
+            while j < len(text) and not "@" <= text[j] <= "~":
+                j += 1
+            params, final = text[i + 2:j], text[j:j + 1]
+            if final == "H":
+                parts = (params.split(";") + ["1", "1"])[:2]
+                r = max(0, min(rows - 1, int(parts[0] or 1) - 1))
+                c = max(0, min(columns - 1, int(parts[1] or 1) - 1))
+            elif final == "K":
+                grid[r][c:] = [" "] * len(grid[r][c:])
+            elif final == "J" or (final in ("h", "l") and params == "?1049"):
+                grid = [[" "] * columns for _ in range(rows)]
+            i = j + 1
+            continue
+        if ch == "\r":
+            c = 0
+        elif ch == "\n":
+            r = min(rows - 1, r + 1)
+        elif ch >= " ":
+            if c < columns:
+                grid[r][c] = ch
+            c += 1
+        i += 1
+    return ["".join(row).rstrip() for row in grid]
+
+
 class Terminal:
     def __init__(self, cal, argv, env, cwd):
         self.master, self.slave = pty.openpty()
@@ -167,6 +202,18 @@ class Terminal:
             if not more:
                 need(self.poll() is None, f"terminal exited {self.status} before showing {text!r}")
 
+    def screen(self):
+        rows, columns = struct.unpack("HHHH", fcntl.ioctl(self.slave, termios.TIOCGWINSZ, bytes(8)))[:2]
+        return screen_text(bytes(self.log), rows, columns)
+
+    def shows(self, text):
+        deadline = time.monotonic() + TIMEOUT
+        while not any(text in line for line in self.screen()):
+            remaining = deadline - time.monotonic()
+            need(remaining > 0, f"screen never showed {text!r}")
+            if not self.read(min(remaining, 0.1)):
+                need(self.poll() is None, f"terminal exited {self.status} before showing {text!r}")
+
     def send(self, data):
         need(os.write(self.master, data) == len(data), "partial write to the test terminal")
 
@@ -232,20 +279,39 @@ def witnesses(cal, cwd, env):
 
     with terminal(cal, fixed, cwd, env) as tty:
         tty.started()
-        after = len(tty.log)
         tty.send(b"\x1b[C]]j")
-        tty.expect(b"January 2027", after)
-        after = len(tty.log)
+        tty.shows("January 2027")
         tty.send(b"{")
-        tty.expect(b"January 2026", after)
-        after = len(tty.log)
+        tty.shows("January 2026")
         tty.send(b"t")
-        tty.expect(MONTH, after)
+        tty.shows(MONTH.decode())
         tty.send(b"\x1b")
         tty.pause(0.15)
         tty.send(b"q")
         tty.restored()
     print("PASS cal-screen navigation today and lone Escape", flush=True)
+
+    with terminal(cal, fixed, cwd, env) as tty:
+        tty.started()
+        after = len(tty.log)
+        tty.send(b"l")
+        # One move writes two cells: the 10th, left only underlined, and the 11th.
+        tty.expect(b"\x1b[5;9H\x1b[4m10\x1b[0m\x1b[5;12H\x1b[7m11", after)
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen one move writes only two cells", flush=True)
+
+    with terminal(cal, fixed, cwd, env) as tty:
+        tty.started()
+        tty.send(b"ll")
+        after = len(tty.log)
+        tty.send(b"\x0c")
+        tty.expect(b"\x1b[2J", after)
+        tty.send(b"l")
+        tty.shows(MONTH.decode())
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen Ctrl-L draws the whole screen again", flush=True)
 
     with terminal(cal, fixed, cwd, env) as tty:
         tty.started()
