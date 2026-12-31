@@ -1,0 +1,94 @@
+//! Dialogs: a box of fields over the screen, typed into, checked and
+//! turned into a line of the store. Nothing here touches the terminal or
+//! the files, so every key and every check can be tested.
+
+/// What a key did to a dialog: it stays open, it asks to be saved, it
+/// closes without saving, or it asks cal to quit.
+const STAY: int = 0
+
+const SAVE: int = 1
+
+const CLOSE: int = 2
+
+const QUIT: int = 3
+
+/// One field as the dialog shows it: its label, the hint after it, how
+/// many characters it shows (0: as many as the box has room for), the
+/// choices Space cycles through ("" for a field you type into), and the
+/// text it starts with.
+struct Field {
+    label: str,
+    hint: str,
+    width: int,
+    choices: str,
+    start: str,
+}
+
+/// A dialog: what it adds ("event" or "todo") and its fields, which never
+/// change once it is open; then what is typed in each field and where the
+/// cursor is in it (a byte offset, at the start of a character), the field
+/// with the cursor, the message line, and whether it is asking to discard
+/// what was typed. A key changes only lists, by index, and scalars.
+struct Dialog {
+    kind: str,
+    fields: List[Field],
+    texts: List[str],
+    at: List[int],
+    focus: int,
+    message: List[str],
+    asking: bool,
+}
+
+/// A dialog with these fields, each holding the text it starts with.
+fn open_dialog(kind: str, take fields: List[Field]) -> Dialog {
+    var texts = List[str]()
+    var at = List[int]()
+    for k in 0..fields.len {
+        (mut texts).push(fields[k].start)
+        (mut at).push(fields[k].start.len)
+    }
+    var message = List[str]()
+    (mut message).push("")
+    Dialog {
+        kind: kind,
+        fields: fields,
+        texts: texts,
+        at: at,
+        focus: 0,
+        message: message,
+        asking: false,
+    }
+}
+
+/// A field you type into.
+fn typed(label: str, width: int, hint: str, start: str) -> Field {
+    Field { label: label, hint: hint, width: width, choices: "", start: start }
+}
+
+/// The new-event dialog, on the day numbered `day`.
+fn event_dialog(day: int) -> Dialog {
+    let d = date_of(day)
+    var fields = List[Field]()
+    (mut fields).push(typed("Title", 0, "", ""))
+    (mut fields).push(typed("Date", 10, "", "{d.year:04}-{d.month:02}-{d.day:02}"))
+    (mut fields).push(typed("Last day", 10, "blank: one day", ""))
+    (mut fields).push(typed("Time", 11, "blank: all day", ""))
+    let repeats = "none week month year"
+    (mut fields).push(Field {
+        label: "Repeats",
+        hint: "Space: week month year",
+        width: 5,
+        choices: repeats,
+        start: "none",
+    })
+    (mut fields).push(typed("Until", 10, "blank: no end", ""))
+    open_dialog("event", take fields)
+}
+
+/// The new-todo dialog.
+fn todo_dialog() -> Dialog {
+    var fields = List[Field]()
+    (mut fields).push(typed("Title", 0, "", ""))
+    (mut fields).push(typed("Due", 10, "blank: no date", ""))
+    open_dialog("todo", take fields)
+}
