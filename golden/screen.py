@@ -20,7 +20,8 @@ import time
 ENTER = b"\x1b[?1049h\x1b[?25l\x1b[2J"
 LEAVE = b"\x1b[0m\x1b[?25h\x1b[?1049l"
 MONTH = b"November 2026"
-BAR = b"arrows or hjkl move"
+BAR = "←→↑↓ hjkl move".encode()
+STORE = Path(__file__).resolve().parent / "store"
 TIMEOUT = 8
 TRANSCRIPT_BOUND = 1024 * 1024
 
@@ -82,7 +83,7 @@ def screen_text(data, rows, columns):
 
 
 class Terminal:
-    def __init__(self, cal, argv, env, cwd):
+    def __init__(self, cal, argv, env, cwd, size=(24, 80)):
         self.master, self.slave = pty.openpty()
         self.pid = None
         self.status = None
@@ -90,7 +91,7 @@ class Terminal:
         self.log = bytearray()
         self.channel, guard = socket.socketpair()
         try:
-            geometry(self.slave, 24)
+            geometry(self.slave, *size)
             self.pid = os.fork()
             if self.pid == 0:
                 self.channel.close()
@@ -249,8 +250,8 @@ class Terminal:
 
 
 @contextmanager
-def terminal(cal, argv, cwd, env, **extra):
-    session = Terminal(cal, argv, dict(env, **extra), cwd)
+def terminal(cal, argv, cwd, env, size=(24, 80), **extra):
+    session = Terminal(cal, argv, dict(env, **extra), cwd, size)
     try:
         yield session
     finally:
@@ -296,7 +297,7 @@ def witnesses(cal, cwd, env):
         after = len(tty.log)
         tty.send(b"l")
         # One move writes two cells: the 10th, left only underlined, and the 11th.
-        tty.expect(b"\x1b[5;9H\x1b[4m10\x1b[0m\x1b[5;12H\x1b[7m11", after)
+        tty.expect(b"\x1b[5;10H\x1b[4m 10 \x1b[0m\x1b[7m 11 \x1b[0m", after)
         tty.send(b"q")
         tty.restored()
     print("PASS cal-screen one move writes only two cells", flush=True)
@@ -317,7 +318,7 @@ def witnesses(cal, cwd, env):
         tty.started()
         after = len(tty.log)
         geometry(tty.slave, 18)
-        tty.expect(b"\x1b[18;1H" + BAR, after)
+        tty.expect(b"\x1b[18;1H\x1b[7m" + BAR, after)
         tty.send(b"q")
         tty.restored()
     print("PASS cal-screen resize redraws and restores", flush=True)
@@ -329,6 +330,40 @@ def witnesses(cal, cwd, env):
         need(ENTER not in tty.log and LEAVE not in tty.log and attributes(tty.slave) == tty.initial,
              "TERM=dumb changed the terminal")
     print("PASS cal-screen TERM=dumb refused without changes", flush=True)
+
+    with terminal(cal, fixed, cwd, env, CAL_DIR=str(STORE)) as tty:
+        tty.started()
+        tty.shows("Agenda")
+        tty.shows("night class")
+        tty.send(b"]")
+        tty.shows("December 2026")
+        tty.send(b"\x1b[5~")
+        tty.shows("November 2026")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen panes show the store and page by months", flush=True)
+
+    with terminal(cal, fixed, cwd, env, size=(40, 160), CAL_DIR=str(STORE)) as tty:
+        tty.started()
+        tty.shows("July 2027")
+        tty.send(b"]]]]]]]]]")
+        tty.shows("October 2027")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen wide window scrolls by a row of months", flush=True)
+
+    with terminal(cal, fixed, cwd, env, CAL_DIR=str(STORE)) as tty:
+        tty.started()
+        tty.shows("Agenda")
+        geometry(tty.slave, 14, 50)
+        tty.send(b"l")
+        tty.shows("cal needs a window of 52×15")
+        geometry(tty.slave, 24, 80)
+        tty.send(b"h")
+        tty.shows("Agenda")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen too small a window says so and recovers", flush=True)
 
     why = b"cal -i: standard input and output must be a terminal\n"
     pipe = subprocess.run([cal, *fixed], cwd=cwd, env=env, stdin=subprocess.DEVNULL,

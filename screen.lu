@@ -30,28 +30,39 @@ fn screen_bytes(g: Grid) -> List[byte] {
     out
 }
 
-/// The screen with the cursor on day `cursor` (a day number): the
-/// cursor's month, its day reversed, and today underlined
-fn draw(cursor: int, today: Date, first: int) -> Grid {
-    let (rows, columns) = tty.size()
-    var page = blank_grid(columns, rows)
+/// What the screen shows besides the cursor: the store's events and todos,
+/// and the status line about them.
+struct Shown {
+    events: List[Event],
+    todos: List[Todo],
+    status: str,
+}
 
-    let c = date_of(cursor)
-    var busy = List[bool]()
-
-    for d in 0..32 {
-        (mut busy).push(c.year == today.year && c.month == today.month && d == today.day)
+/// The store read for the screen. Lines that can't be read are counted on
+/// the status line, not written to the terminal the screen is on.
+fn load_shown() -> Shown {
+    var events = List[Event]()
+    var todos = List[Todo]()
+    let place = store_place() else |_| {
+        return Shown {
+            events: events,
+            todos: todos,
+            status: "HOME is not set, so there is no ~/.cal (set CAL_DIR)",
+        }
     }
-
-    let title = "{capitalized(month_name(c.month))} {c.year}"
-    let block = month_block(c.year, c.month, title, c.day, first, busy)
-
-    place(mut page, block, 1, 2)
-
-    let bar = "arrows or hjkl move  [ ] month  {{ }} year  t today  q quits"
-    put_text(mut page, rows - 1, 0, bar, PLAIN)
-
-    page
+    var unread = List[str]()
+    var why = ""
+    events = load_events(place, mut unread, mut why) else |_| {
+        return Shown { events: events, todos: todos, status: why }
+    }
+    todos = load_todos(place, mut unread, mut why) else |_| {
+        return Shown { events: events, todos: todos, status: why }
+    }
+    var status = "{events.len} events, {todos.len} todos in {place.shown}"
+    if unread.len > 0 {
+        status += " · {unread.len} lines can't be read (cal list says which)"
+    }
+    Shown { events: events, todos: todos, status: status }
 }
 
 /// Where the cursor goes for key `k`: a day, a week, a month or a year
@@ -128,12 +139,31 @@ fn screen_command(today: Date, first: int) -> int {
     let trap_key = (env.get("CAL_DEBUG") else "") == "trap"
     let today_number = day_number(today)
     var cursor = today_number
+    let store = load_shown()
 
     var running = true
     var shown = blank_grid(0, 0)
+    var first_shown = -1
     while running {
         region turn {
-            let next = draw(cursor, today, first)
+            let (rows, columns) = tty.size()
+            let p = panes_for(columns, rows)
+            let c = date_of(cursor)
+            let cursor_month = c.year * 12 + c.month - 1
+            if first_shown < 0 {
+                first_shown = cursor_month
+            }
+            first_shown = first_month_shown(first_shown, cursor_month, p)
+            let next = draw_panes(
+                p,
+                first_shown,
+                cursor,
+                today_number,
+                first,
+                store.events,
+                store.todos,
+                store.status,
+            )
             tty.write(diff_bytes(shown, next)) else |_| {
                 running = false
             }

@@ -16,7 +16,7 @@ if sys.argv[1] == "ctrl-c":
     active = termios.tcgetattr(0)
     active[3] |= termios.ISIG
     termios.tcsetattr(0, termios.TCSANOW, active)
-os.write(1, b"\x1b[?1049h\x1b[?25l\x1b[2JNovember 2026 arrows or hjkl move")
+os.write(1, b"\x1b[?1049h\x1b[?25l\x1b[2JNovember 2026 \xe2\x86\x90\xe2\x86\x92\xe2\x86\x91\xe2\x86\x93 hjkl move")
 try:
     if os.read(0, 1) != b"q" or sys.argv[1] == "ctrl-c":
         sys.exit(5)

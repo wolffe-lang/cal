@@ -6,4 +6,7 @@ PASS cal-screen one move writes only two cells
 PASS cal-screen Ctrl-L draws the whole screen again
 PASS cal-screen resize redraws and restores
 PASS cal-screen TERM=dumb refused without changes
+PASS cal-screen panes show the store and page by months
+PASS cal-screen wide window scrolls by a row of months
+PASS cal-screen too small a window says so and recovers
 PASS cal-screen nonterminal refused with exit 1
