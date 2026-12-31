@@ -9,153 +9,153 @@ use std.fs
 /// "year", until the day number `until`), its title, and the line of the
 /// file it came from.
 struct Event {
-	line: int,
-	first: Date,
-	last: Date,
-	start: int,
-	end: int,
-	every: str,
-	until: int,
-	title: str,
+    line: int,
+    first: Date,
+    last: Date,
+    start: int,
+    end: int,
+    every: str,
+    until: int,
+    title: str,
 }
 
 /// The directory cal keeps its files in, and how to name it in a message
 struct Place {
-	dir: str,
-	shown: str,
+    dir: str,
+    shown: str,
 }
 
 /// CAL_DIR when it is set and not empty, else .cal in HOME
 fn store_place() -> Place ! {no_home} {
-	let dir = env.get("CAL_DIR") else ""
+    let dir = env.get("CAL_DIR") else ""
 
-	if dir != "" {
-		return Place { dir: dir, shown: dir }
-	}
+    if dir != "" {
+        return Place { dir: dir, shown: dir }
+    }
 
-	let home = env.get("HOME") else ""
+    let home = env.get("HOME") else ""
 
-	if home == "" {
-		return no_home
-	}
+    if home == "" {
+        return no_home
+    }
 
-	Place { dir: fs.join(home, ".cal"), shown: "~/.cal" }
+    Place { dir: fs.join(home, ".cal"), shown: "~/.cal" }
 }
 
 /// Minutes after midnight from `HH:MM`, 00:00 to 23:59
 fn parse_time(word: str) -> int ! {not_time} {
-	let parts = word.split(":")
-	if parts.len != 2 || parts[0].len != 2 || parts[1].len != 2 {
-		return not_time
-	}
+    let parts = word.split(":")
+    if parts.len != 2 || parts[0].len != 2 || parts[1].len != 2 {
+        return not_time
+    }
 
-	if !all_digits(parts[0]) || !all_digits(parts[1]) {
-		return not_time
-	}
+    if !all_digits(parts[0]) || !all_digits(parts[1]) {
+        return not_time
+    }
 
-	let h = parts[0].to_int() else 0
-	let m = parts[1].to_int() else 0
+    let h = parts[0].to_int() else 0
+    let m = parts[1].to_int() else 0
 
-	if h > 23 || m > 59 {
-		return not_time
-	}
+    if h > 23 || m > 59 {
+        return not_time
+    }
 
-	h * 60 + m
+    h * 60 + m
 }
 
 /// Where the run of spaces at `at` in `b` ends
 fn skip_spaces(b: List[byte], at: int) -> int {
-	var i = at
-	while i < b.len && b[i] as int == 32 {
-		i += 1
-	}
+    var i = at
+    while i < b.len && b[i] as int == 32 {
+        i += 1
+    }
 
-	i
+    i
 }
 
 /// Where the word at `at` in `b` ends: at the next space, or the end
 fn word_end(b: List[byte], at: int) -> int {
-	var i = at
-	while i < b.len && b[i] as int != 32 {
-		i += 1
-	}
+    var i = at
+    while i < b.len && b[i] as int != 32 {
+        i += 1
+    }
 
-	i
+    i
 }
 
 /// A date of the events file, or why not in `why`
 fn file_date(word: str, mut why: str) -> Date ! {unreadable} {
-	let d = parse_date(word) else |e| match e {
-		shape => {
-			why = "\"{word}\" is not a date (YYYY-MM-DD)"
-			return unreadable
-		},
-		no_such_day => {
-			why = "{word} is not a date"
-			return unreadable
-		},
-	}
+    let d = parse_date(word) else |e| match e {
+        shape => {
+            why = "\"{word}\" is not a date (YYYY-MM-DD)"
+            return unreadable
+        },
+        no_such_day => {
+            why = "{word} is not a date"
+            return unreadable
+        },
+    }
 
-	d
+    d
 }
 
 /// One line of the events file as an Event, or the `unreadable` row with
 /// the reason in `why`. The fields aree one or more spaces apart; the title
 /// is the rest of the line, keeping its own spacing.
 fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
-	let b = text.bytes()
-	var at = skip_spaces(b, 0)
-	var end = word_end(b, at)
-	let days = text[at..end]
-	var first_word = days
-	var last_word = days
-	let dots = days.find("..") else -1
+    let b = text.bytes()
+    var at = skip_spaces(b, 0)
+    var end = word_end(b, at)
+    let days = text[at..end]
+    var first_word = days
+    var last_word = days
+    let dots = days.find("..") else -1
 
-	if dots >= 0 {
-		first_word = days[..dots]
-		last_word = days[dots + 2..]
-	}
+    if dots >= 0 {
+        first_word = days[..dots]
+        last_word = days[dots + 2..]
+    }
 
-	let first = file_date(first_word, mut why)?
-	let last = file_date(last_word, mut why)?
+    let first = file_date(first_word, mut why)?
+    let last = file_date(last_word, mut why)?
 
-	if day_number(last) < day_number(first) {
-		why = "{days} ends before it starts"
-		return unreadable
-	}
+    if day_number(last) < day_number(first) {
+        why = "{days} ends before it starts"
+        return unreadable
+    }
 
-	var start = -1
-	var finish = -1
-	at = skip_spaces(b, end)
-	end = word_end(b, at)
+    var start = -1
+    var finish = -1
+    at = skip_spaces(b, end)
+    end = word_end(b, at)
 
-	let word = text[at..end]
-	if word.len > 0 && b[at] as int >= 48 && b[at] as int <= 57 && word.contains(":") {
-		let times = word.split("-")
-		if times.len > 2 {
-			why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
-			return unreadable
-		}
+    let word = text[at..end]
+    if word.len > 0 && b[at] as int >= 48 && b[at] as int <= 57 && word.contains(":") {
+        let times = word.split("-")
+        if times.len > 2 {
+            why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
+            return unreadable
+        }
 
-		start = parse_time(times[0]) else |_| {
-			why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
-			return unreadable
-		}
+        start = parse_time(times[0]) else |_| {
+            why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
+            return unreadable
+        }
 
-		if times.len == 2 {
-			finish = parse_time(times[1]) else |_| {
-				why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
-				return unreadable
-			}
-		}
+        if times.len == 2 {
+            finish = parse_time(times[1]) else |_| {
+                why = "{word} is not a time (HH:MM, or HH:MM-HH:MM)"
+                return unreadable
+            }
+        }
 
-		if dots >= 0 {
-			why = "{days} is a run of days, which takes no time"
-			return unreadable
-		}
+        if dots >= 0 {
+            why = "{days} is a run of days, which takes no time"
+            return unreadable
+        }
 
-		at = skip_spaces(b, end)
-	}
+        at = skip_spaces(b, end)
+    }
 
     var every = ""
     var until = NEVER
@@ -183,84 +183,96 @@ fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
         }
     }
 
-	let title = text[at..].trim()
-	if title.len == 0 {
-		why = "{days} needs a title"
-		return unreadable
-	}
+    let title = text[at..].trim()
+    if title.len == 0 {
+        why = "{days} needs a title"
+        return unreadable
+    }
 
-	for c in title.bytes() {
-		if c as int < 32 || c as int == 127 {
-			why = "the title has a control character in it"
-			return unreadable
-		}
-	}
+    for c in title.bytes() {
+        if c as int < 32 || c as int == 127 {
+            why = "the title has a control character in it"
+            return unreadable
+        }
+    }
 
-	Event { line: line,
-			 first: first,
-			 last: last,
-			 start: start,
-			 end: finish,
-			 every: every,
-			 until: until,
-			 title: title,
-	}
+    Event {
+        line: line,
+        first: first,
+        last: last,
+        start: start,
+        end: finish,
+        every: every,
+        until: until,
+        title: title,
+    }
 }
 
 /// Whether a line of a file holds nothing: blank, or a comment
 fn is_note(text: str) -> bool {
-	let t = text.trim()
+    let t = text.trim()
 
-	t.len == 0 || t.starts_with("#")
+    t.len == 0 || t.starts_with("#")
 }
 
 /// The text of the file `name` in `place`: "" when it isn't there.
 fn file_text(place: Place, name: str, mut why: str) -> str ! {unreadable} {
-	let text = fs.read_text(fs.join(place.dir, name)) else |e| match e {
-		not_found => {
-			return ""
-		},
-		denied => {
-			why = "{place.shown}/{name}: denied"
-			return unreadable
-		},
-		utf8 => {
-			why = "{place.shown}/{name}: not UTF-8 text"
-			return unreadable
-		},
-		io => {
-			why = "{place.shown}/{name}: can't be read"
-			return unreadable
-		},
-	}
+    let text = fs.read_text(fs.join(place.dir, name)) else |e| match e {
+        not_found => {
+            return ""
+        },
+        denied => {
+            why = "{place.shown}/{name}: denied"
+            return unreadable
+        },
+        utf8 => {
+            why = "{place.shown}/{name}: not UTF-8 text"
+            return unreadable
+        },
+        io => {
+            why = "{place.shown}/{name}: can't be read"
+            return unreadable
+        },
+    }
 
-	text
+    text
 }
 
-/// The events in `place`'s events file. A missing directory or file is an
-/// empty calendar. A line that can't be read stays in the file as it is,
-/// and is reported on standard error. When the file itself can't be read,
-/// `why` says so.
+/// The events in `place`'s events file, with each line that can't be read
+/// added to `unread` as `<path>:<line>: kept, not read: <why>`, for the
+/// caller to report. A missing file is no events; a file that can't be read
+/// at all is the `unreadable` row, with `why`.
+fn load_events(place: Place, mut unread: List[str], mut why: str) -> List[Event] ! {unreadable} {
+    var events = List[Event]()
+    let text = file_text(place, "events", mut why)?
+
+    var n = 0
+    for raw in text.lines() {
+        n += 1
+
+        if is_note(raw) {
+            continue
+        }
+
+        var reason = ""
+        let event = parse_event(raw, n, mut reason) else |_| {
+            (mut unread).push("{place.shown}/events:{n}: kept, not read: {reason}")
+            continue
+        }
+
+        (mut events).push(event)
+    }
+
+    events
+}
+
+/// The events in `place`'s events file, each line that can't be read
+/// reported on standard error.
 fn read_events(place: Place, mut why: str) -> List[Event] ! {unreadable} {
-	var events = List[Event]()
-	let text = file_text(place, "events", mut why)?
-
-	var n = 0
-	for raw in text.lines() {
-		n += 1
-
-		if is_note(raw) {
-			continue
-		}
-
-		var reason = ""
-		let event = parse_event(raw, n, mut reason) else |_| {
-			eprint("cal: {place.shown}/events:{n}: kept, not read: {reason}")
-			continue
-		}
-
-		(mut events).push(event)
-	}
-
-	events
+    var unread = List[str]()
+    let events = load_events(place, mut unread, mut why)?
+    for line in unread {
+        eprint("cal: {line}")
+    }
+    events
 }

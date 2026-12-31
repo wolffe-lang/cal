@@ -17,42 +17,44 @@ struct Todo {
 /// before the title.
 fn parse_todo(text: str, line: int, mut why: str) -> Todo ! {unreadable} {
     let t = text.trim()
-    
+
     if !t.starts_with("[ ] ") && !t.starts_with("[x] ") {
         why = "a todo starts with [ ] or [x] and a space"
         return unreadable
     }
-    
+
     let done = t.starts_with("[x]")
     var rest = t[4..].trim()
     var due = -1
     let b = rest.bytes()
     let end = word_end(b, 0)
     let word = rest[..end]
-    
+
     if word.len == 10 && b[0] as int >= 48 && b[0] as int <= 57 && word.contains("-") {
         due = day_number(file_date(word, mut why)?)
         rest = rest[end..].trim()
     }
-    
+
     if rest.len == 0 {
         why = "the todo needs a title"
         return unreadable
     }
-    
+
     for c in rest.bytes() {
         if c as int < 32 || c as int == 127 {
             why = "the title has a control character in it"
             return unreadable
         }
     }
-    
+
     Todo { line: line, done: done, due: due, title: rest }
 }
 
-/// The todos in `place`'s todos file, reporting the lines that can't be
-/// read, as `read_events` does for events.
-fn read_todos(place: Place, mut why: str) -> List[Todo] ! {unreadable} {
+/// The todos in `place`'s todos file, with each line that can't be read
+/// added to `unread` as `<path>:<line>: kept, not read: <why>`, for the
+/// caller to report. A missing file is no todos; a file that can't be read
+/// at all is the `unreadable` row, with `why`.
+fn load_todos(place: Place, mut unread: List[str], mut why: str) -> List[Todo] ! {unreadable} {
     var todos = List[Todo]()
     let text = file_text(place, "todos", mut why)?
     var n = 0
@@ -67,7 +69,7 @@ fn read_todos(place: Place, mut why: str) -> List[Todo] ! {unreadable} {
         var reason = ""
 
         let todo = parse_todo(raw, n, mut reason) else |_| {
-            eprint("cal: {place.shown}/todos:{n}: kept, not read: {reason}")
+            (mut unread).push("{place.shown}/todos:{n}: kept, not read: {reason}")
             continue
         }
 
@@ -77,12 +79,23 @@ fn read_todos(place: Place, mut why: str) -> List[Todo] ! {unreadable} {
     todos
 }
 
+/// The todos in `place`'s todos file, each line that can't be read
+/// reported on standard error.
+fn read_todos(place: Place, mut why: str) -> List[Todo] ! {unreadable} {
+    var unread = List[str]()
+    let todos = load_todos(place, mut unread, mut why)?
+    for line in unread {
+        eprint("cal: {line}")
+    }
+    todos
+}
+
 /// A todo as `cal todo` lists it: its line number, its box, its due date
 /// if it has one, and its title.
 fn todo_text(t: Todo) -> str {
     let box = if t.done then "[x]" else "[ ]"
     var due = ""
-    
+
     if t.due >= 0 {
         let d = date_of(t.due)
         due = "{d.year:04}-{d.month:02}-{d.day:02}"
@@ -108,28 +121,28 @@ fn change_todos(what: str, line: str, number: int) -> int {
         eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
         return 1
     }
-    
+
     var why = ""
-    
+
     make_place(place, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     var lock = take_lock(place, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     let text = file_text(place, "todos", mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     let lines = split_lines(text)
     var changed = List[str]()
     var said = ""
-    
+
     if what == "add" {
         changed = lines
         (mut changed).push(line)
@@ -139,23 +152,23 @@ fn change_todos(what: str, line: str, number: int) -> int {
             eprint("cal todo {what}: {place.shown}/todos has no line {number}")
             return 2
         }
-        
+
         let old = lines[number - 1]
         var new = old
-        
+
         if what != "rm" {
             var reason = ""
             let todo = parse_todo(old, number, mut reason) else |_| {
                 eprint("cal todo {what}: line {number} is not a todo ({reason})")
                 return 2
             }
-            
+
             if what == "done" && todo.done || what == "undo" && !todo.done {
                 let state = if todo.done then "done already" else "not done"
                 eprint("cal todo {what}: line {number} is {state}")
                 return 2
             }
-            
+
             let at = old.find("[") else 0
             let mark = if what == "done" then "[x]" else "[ ]"
             new = "{old[..at]}{mark}{old[at + 3..]}"
@@ -168,19 +181,19 @@ fn change_todos(what: str, line: str, number: int) -> int {
                 (mut changed).push(new)
             }
         }
-        
+
         said = if what == "rm" {
             "removed line {number}: {old}"
         } else {
             "{what} line {number}: {new}"
         }
     }
-    
+
     replace_file(place, "todos", changed, mut why) else |_| {
         eprint("cal: {why}")
         return 1
     }
-    
+
     fs.close(take lock) else |_| {}
     print(said)
     0
@@ -189,25 +202,25 @@ fn change_todos(what: str, line: str, number: int) -> int {
 /// `cal todo [add [DATE] TITLE… | done LINE | undo LINE | rm LINE]`, with
 /// `words` the words after `todo`. Answers the exit status.
 fn todo_command(words: List[str], today: Date) -> int {
-	if words.len == 0 {
-	    let place = store_place() else |_| {
-	        eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
-	        return 1
-	    }
-		    
-	    var why = ""
-	    
-	    let todos = read_todos(place, mut why) else |_| {
-	        eprint("cal: {why}")
-	        return 1
-	    }
-	    
-	    for t in todos {
-	        print(todo_text(t))
-	    }
-	    
-	    return 0
-	}
+    if words.len == 0 {
+        let place = store_place() else |_| {
+            eprint("cal: HOME is not set, so there is no ~/.cal (set CAL_DIR)")
+            return 1
+        }
+
+        var why = ""
+
+        let todos = read_todos(place, mut why) else |_| {
+            eprint("cal: {why}")
+            return 1
+        }
+
+        for t in todos {
+            print(todo_text(t))
+        }
+
+        return 0
+    }
 
     let what = words[0]
     let rest = words[1..]
