@@ -204,3 +204,58 @@ fn todo_pane(mut g: Grid, top: int, left: int, height: int, width: int, todos: L
         }
     }
 }
+
+/// The month that comes first on the screen, moved by whole rows of boxes
+/// so that the cursor's month is shown: `first` and the cursor's month as
+/// month numbers (year × 12 + month − 1).
+fn first_month_shown(first: int, cursor_month: int, p: Panes) -> int {
+    var top = first
+    while cursor_month < top {
+        top -= p.across
+    }
+    while cursor_month >= top + p.across * p.rows {
+        top += p.across
+    }
+    top
+}
+
+/// The whole screen.
+fn draw_panes(
+    p: Panes,
+    first_shown: int,
+    cursor: int,
+    today: int,
+    first: int,
+    events: List[Event],
+    todos: List[Todo],
+    status: str,
+) -> Grid {
+    var page = blank_grid(p.width, p.height)
+    if p.width < MIN_W || p.height < MIN_H {
+        put_text(mut page, 0, 0, "cal needs a window of {MIN_W}×{MIN_H}", PLAIN)
+        put_text(mut page, 1, 0, "this one is {p.width}×{p.height}", PLAIN)
+        put_text(mut page, 2, 0, "q quits", PLAIN)
+        return page
+    }
+    let c = date_of(cursor)
+    put_text(mut page, 0, 0, "cal  {capitalized(month_name(c.month))} {c.year}", PLAIN)
+    let today_text = "today {date_text(date_of(today))}"
+    put_text(mut page, 0, p.width - today_text.len, today_text, PLAIN)
+    for k in 0..p.across * p.rows {
+        let m = first_shown + k
+        let top = 1 + k / p.across * BOX_H
+        let left = k % p.across * BOX_W
+        month_box(mut page, top, left, m / 12, m % 12 + 1, cursor, today, first, events)
+    }
+    agenda_pane(mut page, 1, p.agenda_left, p.height - 3, p.width - p.agenda_left, cursor, events)
+    todo_pane(mut page, p.todo_top, 0, p.height - 2 - p.todo_top, p.agenda_left, todos)
+    put_text(mut page, p.height - 2, 0, status, PLAIN)
+    put_text(
+        mut page,
+        p.height - 1,
+        0,
+        "←→↑↓ hjkl move  [ ] month  {{ }} year  t today  ^L redraw  q quits",
+        REVERSE,
+    )
+    page
+}
