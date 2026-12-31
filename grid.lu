@@ -2,12 +2,19 @@
 //! every line. Text goes into cells; only the last step turns them into
 //! bytes, so an attribute can never take a column.
 
-/// How a cell is drawn.
+/// How a cell is drawn: PLAIN, or any sum of the others (each is one bit).
 const PLAIN: int = 0
 
 const REVERSE: int = 1
 
 const UNDERLINE: int = 2
+
+const BOLD: int = 4
+
+const DIM: int = 8
+
+/// A colour, the screen's only one: the frame of the pane with the focus.
+const CYAN: int = 16
 
 /// One column of one line.
 struct Cell {
@@ -85,14 +92,23 @@ fn is_blank(g: Grid, i: int) -> bool  {
 }
 
 /// The escapes that switch from attribute `was` to `now`: everything off,
-/// then reverse and underline on as `now` has them.
+/// then each of reverse, underline, bold, dim and cyan that `now` has.
 fn switch_text(was: int, now: int) -> str {
     var text = if was == PLAIN then "" else "\x1b[0m"
-    if now == REVERSE || now == REVERSE + UNDERLINE {
+    if now & REVERSE != 0 {
         text += "\x1b[7m"
     }
-    if now == UNDERLINE || now == REVERSE + UNDERLINE {
+    if now & UNDERLINE != 0 {
         text += "\x1b[4m"
+    }
+    if now & BOLD != 0 {
+        text += "\x1b[1m"
+    }
+    if now & DIM != 0 {
+        text += "\x1b[2m"
+    }
+    if now & CYAN != 0 {
+        text += "\x1b[36m"
     }
     text
 }
