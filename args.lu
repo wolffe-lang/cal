@@ -25,6 +25,7 @@ fn usage_text() -> str {
 		   cal add EVENT...
 		   cal rm LINE
 		   cal todo [add [DATE] TITLE... | done LINE | undo LINE | rm LINE]
+		   cal export [DATE | DATE..DATE]
 		   cal help
 		   cal --version
 	  -m, --month MONTH		the month to show: 1 to 12, or a name (march, mar)
@@ -46,6 +47,9 @@ fn usage_text() -> str {
 	cal todo lists the todos in $CAL_DIR/todos; cal todo add puts one at the
 	end, with a due DATE if it starts with one, and done, undo and rm take
 	the number cal todo shows.
+	cal export writes the events and todos as an iCalendar file (RFC 5545)
+	for other calendars to read: cal export > cal.ics. With DATE or
+	DATE..DATE, only the events on those days and the todos due on them.
 	"""
 }
 
