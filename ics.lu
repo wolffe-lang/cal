@@ -61,3 +61,42 @@ fn ics_stamp(unix_ms: int) -> str {
     let iso = time.to_iso8601(unix_ms)
     "{iso[0..4]}{iso[5..7]}{iso[8..10]}T{iso[11..13]}{iso[14..16]}{iso[17..19]}Z"
 }
+
+/// `n`, 0 to 4294967295, as eight hex digits.
+fn hex8(n: int) -> str {
+    let digits = "0123456789abcdef"
+    var out = ""
+    var rest = n
+    for k in 0..8 {
+        let d = rest % 16
+        out = "{digits[d..d + 1]}{out}"
+        rest = rest / 16
+    }
+    out
+}
+
+/// A UID (§3.8.4.7) for a line of a file: the line's FNV-1a hash, so the
+/// same line has the same UID in every export and an importing calendar
+/// updates it rather than adding it twice. `twin` counts the identical
+/// lines above it, so that two copies of one line are two components.
+fn uid_of(text: str, twin: int) -> str {
+    var h: int = 2166136261
+    for b in text.bytes() {
+        h = h ^ b as int
+        h = h * 16777619 % 4294967296
+    }
+    let more = if twin > 0 then "-{twin}" else ""
+    "{hex8(h)}{more}@cal"
+}
+
+/// How many of `seen` are `text`, and then `text` added to them.
+fn twins(mut seen: List[str], text: str) -> int {
+    var n = 0
+    for s in seen {
+        if s == text {
+            n += 1
+        }
+    }
+    (mut seen).push(text)
+    n
+}
