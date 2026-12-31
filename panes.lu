@@ -42,3 +42,16 @@ fn panes_for(width: int, height: int) -> Panes {
         todo_top: 1 + rows * BOX_H,
     }
 }
+
+/// A closed box, its title in its top line.
+fn draw_box(mut g: Grid, top: int, left: int, height: int, width: int, title: str) {
+    put_text(mut g, top, left, "┌{"─".repeat(width - 2)}┐", PLAIN)
+    for r in top + 1..top + height - 1 {
+        put_text(mut g, r, left, "│", PLAIN)
+        put_text(mut g, r, left + width - 1, "│", PLAIN)
+    }
+    put_text(mut g, top + height - 1, left, "└{"─".repeat(width - 2)}┘", PLAIN)
+    if title.len > 0 {
+        put_text(mut g, top, left + 2, " {title} ", PLAIN)
+    }
+}
