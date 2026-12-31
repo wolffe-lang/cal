@@ -92,3 +92,45 @@ fn todo_dialog() -> Dialog {
     (mut fields).push(typed("Due", 10, "blank: no date", ""))
     open_dialog("todo", take fields)
 }
+
+/// Whether any field holds something other than what it started with.
+fn changed(d: Dialog) -> bool {
+    for k in 0..d.texts.len {
+        if d.texts[k] != d.fields[k].start {
+            return true
+        }
+    }
+    false
+}
+
+/// Where the character before byte `at` of `text` starts.
+fn back_one(text: str, at: int) -> int {
+    let b = text.bytes()
+    var p = at - 1
+    while p > 0 && b[p] as int >= 128 && b[p] as int < 192 {
+        p -= 1
+    }
+    p
+}
+
+/// Where the character after the one at byte `at` of `text` starts.
+fn on_one(text: str, at: int) -> int {
+    let b = text.bytes()
+    var p = at + 1
+    while p < b.len && b[p] as int >= 128 && b[p] as int < 192 {
+        p += 1
+    }
+    p
+}
+
+/// The choice after `now` in `choices` (words a space apart), round to the
+/// first after the last.
+fn next_choice(choices: str, now: str) -> str {
+    let words = choices.split(" ")
+    for k in 0..words.len {
+        if words[k] == now {
+            return words[(k + 1) % words.len]
+        }
+    }
+    words[0]
+}
