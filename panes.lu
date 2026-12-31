@@ -55,3 +55,41 @@ fn draw_box(mut g: Grid, top: int, left: int, height: int, width: int, title: st
         put_text(mut g, top, left + 2, " {title} ", PLAIN)
     }
 }
+
+/// `text` in lines of at most `width` characters, broken between words,
+/// and inside a word only when the word alone is longer than a line.
+/// Nothing is cut.
+fn wrapped(text: str, width: int) -> List[str] {
+    var lines = List[str]()
+    var line = ""
+    var line_len = 0
+    for word in text.split(" ") {
+        var rest = word
+        var rest_len = word.chars().len
+        if line_len > 0 && line_len + 1 + rest_len > width {
+            (mut lines).push(line)
+            line = ""
+            line_len = 0
+        }
+        while rest_len > width {
+            let chars = rest.chars()
+            var head = ""
+            for k in 0..width {
+                head += "{chars[k]}"
+            }
+            (mut lines).push(head)
+            rest = rest[head.len..]
+            rest_len -= width
+        }
+        if line_len > 0 {
+            line += " "
+            line_len += 1
+        }
+        line += rest
+        line_len += rest_len
+    }
+    if line_len > 0 || lines.len == 0 {
+        (mut lines).push(line)
+    }
+    lines
+}
