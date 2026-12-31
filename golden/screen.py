@@ -8,6 +8,7 @@ from pathlib import Path
 import pty
 import resource
 import select
+import shutil
 import signal
 import socket
 import struct
@@ -215,6 +216,14 @@ class Terminal:
             if not self.read(min(remaining, 0.1)):
                 need(self.poll() is None, f"terminal exited {self.status} before showing {text!r}")
 
+    def gone(self, text):
+        deadline = time.monotonic() + TIMEOUT
+        while any(text in line for line in self.screen()):
+            remaining = deadline - time.monotonic()
+            need(remaining > 0, f"screen still shows {text!r}")
+            if not self.read(min(remaining, 0.1)):
+                need(self.poll() is None, f"terminal exited {self.status} while showing {text!r}")
+
     def send(self, data):
         need(os.write(self.master, data) == len(data), "partial write to the test terminal")
 
@@ -372,6 +381,117 @@ def witnesses(cal, cwd, env):
     print("PASS cal-screen nonterminal refused with exit 1", flush=True)
 
 
+def dialogs(cal, cwd, env):
+    """The dialogs, writing to a copy of the test calendar made for them."""
+    store = Path(cwd) / "screen.tmp"
+    store.mkdir()
+    for name in ("events", "todos"):
+        shutil.copyfile(STORE / name, store / name)
+    fixed = ["-i", "-d", "2026-11-10"]
+
+    def run(**extra):
+        return terminal(cal, fixed, cwd, env, CAL_DIR=str(store), **extra)
+
+    def saved():
+        return (store / "events").read_bytes(), (store / "todos").read_bytes()
+
+    before = saved()
+    with run() as tty:
+        tty.started()
+        tty.send(b"a")
+        tty.shows("New event")
+        tty.send(b"\x1b")
+        tty.gone("New event")
+        tty.send(b"q")
+        tty.restored()
+    need(saved() == before, "a cancelled dialog changed the store")
+    print("PASS cal-screen dialog opens and cancels", flush=True)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"adentist again\t\t\t14:00-15:00\r")
+        tty.gone("New event")
+        tty.shows("14:00-15:00 dentist again")
+        tty.shows("added events line 21")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen event added with keys typed ahead", flush=True)
+
+    before = saved()
+    with run() as tty:
+        tty.started()
+        tty.send(b"a")
+        tty.shows("New event")
+        tty.send(b"x\t\t\t25:30\r")
+        tty.shows("Time: 25:30 is not a time")
+        tty.send(b"\x1b")
+        tty.shows("Discard this event? (y/N)")
+        tty.send(b"n")
+        tty.gone("Discard")
+        tty.send(b"\x1b")
+        tty.shows("Discard")
+        tty.send(b"y")
+        tty.gone("New event")
+        tty.send(b"q")
+        tty.restored()
+    need(saved() == before, "a refused and discarded event changed the store")
+    print("PASS cal-screen wrong time refused and discard asked", flush=True)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"n")
+        tty.shows("New todo")
+        tty.send(b"renew the car tax\ttomorrow\r")
+        tty.gone("New todo")
+        tty.shows("2026-11-11 renew the car")
+        tty.shows("added todos line 6")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen todo added, due tomorrow", flush=True)
+
+    with run() as tty:
+        tty.started()
+        tty.send(b"a")
+        tty.shows("New event")
+        tty.send(b"dentist")
+        geometry(tty.slave, 40, 160)
+        tty.shows("dentist")
+        geometry(tty.slave, 14, 50)
+        tty.shows("cal needs")
+        geometry(tty.slave, 24, 80)
+        tty.shows("New event")
+        tty.send(b"\r")
+        tty.gone("New event")
+        tty.send(b"q")
+        tty.restored()
+    print("PASS cal-screen resize with a dialog open", flush=True)
+
+    before = saved()
+    with run() as tty:
+        tty.started()
+        tty.send(b"a")
+        tty.shows("New event")
+        tty.send(b"abc")
+        tty.send(b"\x03")
+        tty.restored()
+    print("PASS cal-screen Ctrl-C with a dialog open restored", flush=True)
+
+    with run(CAL_DEBUG="trap") as tty:
+        tty.started()
+        tty.send(b"n")
+        tty.shows("New todo")
+        tty.send(b"!")
+        tty.restored((-signal.SIGABRT, 128 + signal.SIGABRT))
+    need(saved() == before, "a dialog left without saving changed the store")
+    print("PASS cal-screen trap with a dialog open restored", flush=True)
+
+    events, todos = (part.decode().split("\n") for part in saved())
+    need(events[-4:] == ["2026-11-10 every week until 2026-11-01 class", "2026-11-10 14:00-15:00 dentist again",
+                         "2026-11-10 dentist", ""], f"events added by the dialogs: {events[-4:]!r}")
+    need(todos[-2:] == ["[ ] 2026-11-11 renew the car tax", ""], f"todo added by the dialog: {todos[-2:]!r}")
+    print("PASS cal-screen the store holds exactly what was added", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cal", type=Path)
@@ -382,6 +502,7 @@ def main():
             env = dict(HOME=tmp, CAL_DIR=str(root / "no-store"), LC_ALL="C", TZ="UTC0", TERM="xterm-256color",
                        PATH=os.defpath, SHELL="/bin/sh")
             witnesses(args.cal.resolve(), root, env)
+            dialogs(args.cal.resolve(), root, env)
     except (NoWitness, OSError, subprocess.SubprocessError) as error:
         sys.exit(f"FAIL cal-screen: {error}")
 

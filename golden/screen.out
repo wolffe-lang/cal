@@ -10,3 +10,11 @@ PASS cal-screen panes show the store and page by months
 PASS cal-screen wide window scrolls by a row of months
 PASS cal-screen too small a window says so and recovers
 PASS cal-screen nonterminal refused with exit 1
+PASS cal-screen dialog opens and cancels
+PASS cal-screen event added with keys typed ahead
+PASS cal-screen wrong time refused and discard asked
+PASS cal-screen todo added, due tomorrow
+PASS cal-screen resize with a dialog open
+PASS cal-screen Ctrl-C with a dialog open restored
+PASS cal-screen trap with a dialog open restored
+PASS cal-screen the store holds exactly what was added
