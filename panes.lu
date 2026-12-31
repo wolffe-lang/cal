@@ -93,3 +93,38 @@ fn wrapped(text: str, width: int) -> List[str] {
     }
     lines
 }
+
+/// One month as a box: its days in cells of four columns, ` dd` and a `*`
+/// when the day has an event; the cursor's day reversed and today
+/// underlined.
+fn month_box(
+    mut g: Grid,
+    top: int,
+    left: int,
+    year: int,
+    month: int,
+    cursor: int,
+    today: int,
+    first: int,
+    events: List[Event],
+) {
+    draw_box(mut g, top, left, BOX_H, BOX_W, "{capitalized(month_name(month))} {year}")
+    let names = weekday_names(first)
+    for k in 0..7 {
+        put_text(mut g, top + 1, left + 1 + k * 4, " {names[k * 3..k * 3 + 2]}", PLAIN)
+    }
+    let busy = busy_days(events, year, month)
+    let cells = month_cells(year, month, first)
+    for k in 0..42 {
+        let d = cells[k]
+        if d != 0 {
+            let n = day_number(Date { year: year, month: month, day: d })
+            var attr = if n == cursor then REVERSE else PLAIN
+            if n == today {
+                attr += UNDERLINE
+            }
+            let star = if busy[d] then "*" else " "
+            put_text(mut g, top + 2 + k / 7, left + 1 + k % 7 * 4, " {d:>2}{star}", attr)
+        }
+    }
+}
