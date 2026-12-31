@@ -1,0 +1,158 @@
+//! member: false
+//! Tests for ics.lu: cal's events and todos as iCalendar (RFC 5545).
+
+/// The event a line holds; the test fails when it can't be read.
+fn event_of(text: str) -> Event {
+    var why = ""
+    let e = parse_event(text, 1, mut why) else |_| {
+        print("unreadable: {why}")
+        assert(false)
+        return Event {
+            line: 0,
+            text: "",
+            first: Date { year: 1, month: 1, day: 1 },
+            last: Date { year: 1, month: 1, day: 1 },
+            start: -1,
+            end: -1,
+            every: "",
+            until: NEVER,
+            title: "",
+        }
+    }
+    e
+}
+
+/// The todo a line holds; the test fails when it can't be read.
+fn todo_of(text: str) -> Todo {
+    var why = ""
+    let t = parse_todo(text, 1, mut why) else |_| {
+        print("unreadable: {why}")
+        assert(false)
+        return Todo { line: 0, text: "", done: false, due: -1, title: "" }
+    }
+    t
+}
+
+/// Whether `lines` has `want` among them.
+fn has(lines: List[str], want: str) -> bool {
+    for l in lines {
+        if l == want {
+            return true
+        }
+    }
+    false
+}
+
+fn test_text_is_escaped() {
+    assert(ics_text("tea, cake; and C:\\temp") == "tea\\, cake\\; and C:\\\\temp")
+    assert(ics_text("Ada's party") == "Ada's party")
+}
+
+fn test_a_line_folds_at_75_octets() {
+    let a75 = "a".repeat(75)
+    assert(folded(a75) == "{a75}\r\n")
+    assert(folded("{a75}b") == "{a75}\r\n b\r\n")
+    let long = "b".repeat(200)
+    assert(folded(long) == "{"b".repeat(75)}\r\n {"b".repeat(74)}\r\n {"b".repeat(51)}\r\n")
+}
+
+fn test_a_fold_never_splits_a_character() {
+    let a74 = "a".repeat(74)
+    assert(folded("{a74}é") == "{a74}\r\n é\r\n")
+    let euro = "€".repeat(30)
+    let first = "€".repeat(25)
+    let second = "€".repeat(5)
+    assert(folded(euro) == "{first}\r\n {second}\r\n")
+}
+
+fn test_dates_times_and_stamps() {
+    assert(ics_date(Date { year: 2026, month: 11, day: 10 }) == "20261110")
+    assert(ics_date(Date { year: 990, month: 3, day: 7 }) == "09900307")
+    assert(ics_time(Date { year: 2026, month: 11, day: 10 }, 9 * 60 + 5) == "20261110T090500")
+    assert(ics_stamp(1577836800000) == "20200101T000000Z")
+    assert(ics_stamp(1794301200000) == "20261110T090000Z")
+}
+
+fn test_a_timed_event_is_floating() {
+    let standup = event_of("2026-11-10 09:00-09:30 standup")
+    let lines = vevent_lines(standup, "u@cal", "20261110T090000Z")
+    assert(lines[0] == "BEGIN:VEVENT" && lines[lines.len - 1] == "END:VEVENT")
+    assert(has(lines, "UID:u@cal") && has(lines, "DTSTAMP:20261110T090000Z"))
+    assert(has(lines, "DTSTART:20261110T090000") && has(lines, "DTEND:20261110T093000"))
+    assert(has(lines, "SUMMARY:standup"))
+}
+
+fn test_ends_after_midnight_and_without_an_end() {
+    let night = vevent_lines(event_of("2026-11-20 22:00-01:00 night train to Vienna"), "u", "s")
+    assert(has(night, "DTSTART:20261120T220000") && has(night, "DTEND:20261121T010000"))
+    let call = vevent_lines(event_of("2026-11-12 09:00 call the garage"), "u", "s")
+    assert(has(call, "DTSTART:20261112T090000"))
+    for l in call {
+        assert(!l.starts_with("DTEND"))
+    }
+}
+
+fn test_all_day_ends_the_day_after() {
+    let party = vevent_lines(event_of("2026-11-14 Ada's party"), "u", "s")
+    assert(has(party, "DTSTART;VALUE=DATE:20261114") && has(party, "DTEND;VALUE=DATE:20261115"))
+    let visit = vevent_lines(event_of("2026-12-24..2026-12-26 family visit"), "u", "s")
+    assert(has(visit, "DTSTART;VALUE=DATE:20261224") && has(visit, "DTEND;VALUE=DATE:20261227"))
+    let eve = vevent_lines(event_of("2026-12-31 new year's eve"), "u", "s")
+    assert(has(eve, "DTEND;VALUE=DATE:20270101"))
+}
+
+fn test_repeats_are_rrules() {
+    let class = event_of("2026-11-02 18:00-19:30 every week until 2026-12-14 night class")
+    assert(rrule(class) == "RRULE:FREQ=WEEKLY;UNTIL=20261214T180000")
+    let birthday = event_of("1990-03-07 every year Mum's birthday")
+    assert(rrule(birthday) == "RRULE:FREQ=YEARLY")
+    let rent = event_of("2026-01-31 every month until 2026-12-31 pay the rent")
+    assert(rrule(rent) == "RRULE:FREQ=MONTHLY;UNTIL=20261231")
+    assert(rrule(event_of("2026-11-14 Ada's party")) == "")
+}
+
+fn test_todos() {
+    let open = vtodo_lines(todo_of("[ ] 2026-11-15 renew passport"), "u", "s")
+    assert(open[0] == "BEGIN:VTODO" && open[open.len - 1] == "END:VTODO")
+    assert(has(open, "DUE;VALUE=DATE:20261115") && has(open, "STATUS:NEEDS-ACTION"))
+    assert(has(open, "SUMMARY:renew passport"))
+    let done = vtodo_lines(todo_of("[x] call the bank"), "u", "s")
+    assert(has(done, "STATUS:COMPLETED"))
+    for l in done {
+        assert(!l.starts_with("DUE"))
+    }
+}
+
+fn test_uids_follow_the_line() {
+    let a = "2026-11-10 09:00-09:30 standup"
+    let b = "2026-11-10 09:00-09:45 standup"
+    assert(uid_of(a, 0) == uid_of(a, 0) && uid_of(a, 0) != uid_of(b, 0))
+    assert(uid_of("x", 1).ends_with("-1@cal") && uid_of("", 0) == "811c9dc5@cal")
+    var seen = List[str]()
+    assert(twins(mut seen, "a") == 0 && twins(mut seen, "b") == 0 && twins(mut seen, "a") == 1)
+}
+
+fn test_every_line_is_short_and_ends_in_crlf() {
+    var events = List[Event]()
+    let cap = "Donaudampfschifffahrtsgesellschaftskapitänsmütze, Größe 58; bitte bis Freitag abholen"
+    (mut events).push(event_of("2026-11-21 {cap}"))
+    (mut events).push(event_of("2026-11-14 Ada's party"))
+    var todos = List[Todo]()
+    (mut todos).push(todo_of("[ ] buy stamps"))
+    let bytes = calendar_bytes(events, todos, "20261110T090000Z", "20261110T091500Z")
+    let text = str_from_utf8(bytes) else ""
+    assert(text.starts_with("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:"))
+    assert(text.ends_with("END:VTODO\r\nEND:VCALENDAR\r\n"))
+    let lines = text.split("\r\n")
+    assert(lines[lines.len - 1] == "")
+    var folds = 0
+    for l in lines {
+        assert(l.len <= 75 && !l.contains("\n") && !l.contains("\r"))
+        if l.starts_with(" ") {
+            folds += 1
+        }
+    }
+    assert(folds == 1)
+    let unfolded = text.replace("\r\n ", "")
+    assert(unfolded.contains("SUMMARY:{ics_text(cap)}\r\n"))
+}
