@@ -131,6 +131,79 @@ fn clamped(cursor: int) -> int {
     if cursor < first then first else if cursor > last then last else cursor
 }
 
+/// What a turn can ask the loop to do after it: nothing, or open a dialog.
+const NO_DIALOG: int = 0
+
+const EVENT_DIALOG: int = 1
+
+const TODO_DIALOG: int = 2
+
+/// Wait until there is something to do. Bytes already in `ahead` (keys
+/// typed ahead) are there at once; otherwise wait for the terminal and add
+/// what it sends to `ahead`. Answers tty.INPUT, tty.RESIZED or tty.STOP.
+fn wait_input(mut ahead: List[byte]) -> int {
+    if ahead.len > 0 {
+        return tty.INPUT
+    }
+    let woke = tty.wait(-1) else tty.STOP
+    if woke != tty.INPUT {
+        return woke
+    }
+    let got = tty.read() else List[byte]()
+    if got.len == 0 {
+        return tty.STOP
+    }
+    for b in got {
+        (mut ahead).push(b)
+    }
+    tty.INPUT
+}
+
+/// `xs` without its first `n` bytes.
+fn drop_front(mut xs: List[byte], n: int) {
+    for k in n..xs.len {
+        xs[k - n] = xs[k]
+    }
+    for k in 0..n {
+        let gone = (mut xs).pop() else |_| {
+            return
+        }
+    }
+}
+
+/// The first key in `ahead`, taken off it. When `ahead` ends inside a key
+/// (an ESC alone, a sequence or a character cut short), wait a moment for
+/// the rest; if none comes, take what there is.
+fn next_key(mut ahead: List[byte]) -> keys.Key {
+    let (k, used) = keys.decode(ahead, 0) else |_| {
+        let woke = tty.wait(25) else tty.TIMEOUT
+        if woke == tty.INPUT {
+            let rest = tty.read() else List[byte]()
+            for b in rest {
+                (mut ahead).push(b)
+            }
+        }
+        keys.decode(ahead, 0) else keys.alone(ahead, 0)
+    }
+    drop_front(mut ahead, used)
+    k
+}
+
+/// The panes at the window's size now, with the cursor on day `cursor`.
+/// `first_shown` is the first month shown (-1 before the first frame); it
+/// moves by whole rows of boxes so that the cursor's month is shown.
+fn screen_now(store: Shown, cursor: int, today: int, first: int, mut first_shown: int) -> Grid {
+    let (rows, columns) = tty.size()
+    let p = panes_for(columns, rows)
+    let c = date_of(cursor)
+    let cursor_month = c.year * 12 + c.month - 1
+    if first_shown < 0 {
+        first_shown = cursor_month
+    }
+    first_shown = first_month_shown(first_shown, cursor_month, p)
+    draw_panes(p, first_shown, cursor, today, first, store.events, store.todos, status_of(store))
+}
+
 /// `cal -i`: take the terminal, show the month, and give the terminal back
 /// on `q`, Ctrl-C or any other way out. Answers the exit status.
 fn screen_command(today: Date, first: int) -> int {
@@ -160,24 +233,7 @@ fn screen_command(today: Date, first: int) -> int {
     var first_shown = -1
     while running {
         region turn {
-            let (rows, columns) = tty.size()
-            let p = panes_for(columns, rows)
-            let c = date_of(cursor)
-            let cursor_month = c.year * 12 + c.month - 1
-            if first_shown < 0 {
-                first_shown = cursor_month
-            }
-            first_shown = first_month_shown(first_shown, cursor_month, p)
-            let next = draw_panes(
-                p,
-                first_shown,
-                cursor,
-                today_number,
-                first,
-                store.events,
-                store.todos,
-                status_of(store),
-            )
+            let next = screen_now(store, cursor, today_number, first, mut first_shown)
             tty.write(diff_bytes(shown, next)) else |_| {
                 running = false
             }
