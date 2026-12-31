@@ -7,9 +7,10 @@ use std.fs
 /// same), its time in minutes after midnight (`start` -1 for none, `end`
 /// -1 for a moment), how it repeats (`every` is "", "week", "month" or
 /// "year", until the day number `until`), its title, and the line of the
-/// file it came from.
+/// file it came from: its number, and its text as it is in the file.
 struct Event {
     line: int,
+    text: str,
     first: Date,
     last: Date,
     start: int,
@@ -198,6 +199,7 @@ fn parse_event(text: str, line: int, mut why: str) -> Event ! {unreadable} {
 
     Event {
         line: line,
+        text: text,
         first: first,
         last: last,
         start: start,

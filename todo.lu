@@ -4,9 +4,11 @@
 use std.fs
 
 /// One todo: done or not, a due day (a day number, or -1 for none), its
-/// title, and the line of the file it came from.
+/// title, and the line of the file it came from: its number, and its text
+/// as it is in the file.
 struct Todo {
     line: int,
+    text: str,
     done: bool,
     due: int,
     title: str,
@@ -47,7 +49,7 @@ fn parse_todo(text: str, line: int, mut why: str) -> Todo ! {unreadable} {
         }
     }
 
-    Todo { line: line, done: done, due: due, title: rest }
+    Todo { line: line, text: text, done: done, due: due, title: rest }
 }
 
 /// The todos in `place`'s todos file, with each line that can't be read

@@ -9,6 +9,7 @@ fn repeat_of(text: str) -> Event {
         assert(false)
         return Event {
             line: 0,
+            text: "",
             first: Date { year: 1, month: 1, day: 1 },
             last: Date { year: 1, month: 1, day: 1 },
             start: -1,
